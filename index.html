@@ -1,0 +1,1998 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel de Proyectos · AFEDES</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="text/javascript" src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
+<style>
+  :root{
+    --bg:#EFE7D8;
+    --surface:#FFFFFF;
+    --ink:#2B2620;
+    --ink-soft:#6B6258;
+    --muted:#9A9186;
+    --line:#DDD1BD;
+    --line-strong:#C9BCA3;
+    --orange:#EE7B2B;
+    --orange-dark:#CB5F16;
+    --orange-tint:#FDF0E3;
+    --verde:#4C8F63;
+    --verde-tint:#EAF4EC;
+    --azul:#3E7CB1;
+    --azul-tint:#E9F1F8;
+    --rosa:#C96A8A;
+    --rosa-tint:#FBEDF2;
+    --gris:#8B8378;
+    --gris-tint:#F0EDE8;
+    --danger:#C1462B;
+    --shadow: 0 1px 2px rgba(43,38,32,0.04), 0 6px 20px rgba(43,38,32,0.06);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Manrope',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .wrap{max-width:1280px;margin:0 auto;padding:28px 28px 80px;}
+
+  /* Header */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;gap:16px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand-mark{
+    width:44px;height:44px;flex-shrink:0;object-fit:contain;
+    filter: drop-shadow(0 3px 8px rgba(238,123,43,0.35));
+  }
+  .brand h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-0.01em;}
+  .brand p{margin:1px 0 0;font-size:12.5px;color:var(--ink-soft);}
+  .topbar-actions{display:flex;gap:10px;align-items:center;}
+  .last-update{font-size:11.5px;color:var(--muted);font-family:'JetBrains Mono',monospace;padding:6px 10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;}
+
+  /* Buttons */
+  .btn{
+    border:none;cursor:pointer;font-family:inherit;font-weight:700;font-size:13.5px;
+    padding:10px 16px;border-radius:10px;display:inline-flex;align-items:center;gap:7px;
+    transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+    white-space:nowrap;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{background:var(--orange);color:white;box-shadow:0 3px 10px rgba(238,123,43,0.35);}
+  .btn-primary:hover{background:var(--orange-dark);}
+  .btn-ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);}
+  .btn-ghost:hover{border-color:var(--orange);color:var(--orange-dark);}
+  .btn-danger{background:var(--surface);color:var(--danger);border:1px solid #EBCFC4;}
+  .btn-danger:hover{background:#FCF1EC;}
+  .btn-sm{padding:6px 11px;font-size:12px;border-radius:8px;}
+  .btn:disabled{opacity:0.45;cursor:not-allowed;}
+
+  /* Panel que agrupa el área de objetivos (KPIs + ranking), separada visualmente de las fichas de proyecto */
+  .panel-objetivos{
+    background:var(--orange-tint);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:20px 20px 4px;
+    margin-bottom:24px;
+  }
+  .panel-objetivos .stats{margin-bottom:20px;}
+  .panel-objetivos .funder-group{margin-bottom:0;}
+
+  /* Panel que agrupa el selector de filtros (búsqueda, estado, orden, financiador) */
+  .panel-selector{
+    background:var(--azul-tint);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:16px 16px 4px;
+    margin-bottom:24px;
+  }
+  .panel-selector .toolbar{margin-bottom:14px;}
+  .panel-selector .legend{padding:0 4px 14px;}
+  .panel-selector .tabs{margin-bottom:0;padding-bottom:16px;}
+
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;}
+  .stat-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+    box-shadow:var(--shadow);
+  }
+  .stat-card .num{font-size:28px;font-weight:800;letter-spacing:-0.02em;line-height:1;}
+  .stat-card .lbl{font-size:12px;color:var(--ink-soft);margin-top:6px;font-weight:600;}
+  .stat-card.urgent .num{color:var(--danger);}
+  .stat-card.warn .num{color:var(--orange-dark);}
+  .stat-card.ok .num{color:var(--verde);}
+
+  /* Toolbar */
+  .toolbar{
+    display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap;
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+    box-shadow:var(--shadow);
+  }
+  .search-box{position:relative;flex:1;min-width:200px;}
+  .search-box input{
+    width:100%;padding:9px 12px 9px 34px;border-radius:9px;border:1px solid var(--line-strong);
+    font-family:inherit;font-size:13.5px;background:var(--surface);
+  }
+  .search-box input:focus{outline:2px solid var(--orange);outline-offset:-1px;background:white;}
+  .search-box::before{content:"⌕";position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:16px;}
+  select.filter{
+    padding:9px 30px 9px 12px;border-radius:9px;border:1px solid var(--line-strong);
+    background:var(--surface) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6"><path d="M0 0l5 6 5-6z" fill="%239A9186"/></svg>') no-repeat right 12px center;
+    font-family:inherit;font-size:13px;appearance:none;cursor:pointer;color:var(--ink);
+  }
+  select.filter:focus{outline:2px solid var(--orange);outline-offset:-1px;}
+
+  /* Legend */
+  .legend{display:flex;gap:14px;font-size:11.5px;color:var(--ink-soft);flex-wrap:wrap;padding:0 4px 16px;}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+
+  /* Tabs */
+  .tabs{display:flex;gap:4px;margin-bottom:18px;border-bottom:1px solid var(--line);overflow-x:auto;}
+  .tab-btn{
+    background:none;border:none;cursor:pointer;font-family:inherit;font-weight:700;font-size:13px;
+    color:var(--ink-soft);padding:10px 16px;border-bottom:2.5px solid transparent;white-space:nowrap;
+    display:flex;align-items:center;gap:7px;transition:color .12s ease, border-color .12s ease;
+  }
+  .tab-btn:hover{color:var(--ink);}
+  .tab-btn.active{color:var(--orange-dark);border-bottom-color:var(--orange);}
+  .tab-count{
+    font-size:10.5px;font-weight:700;background:var(--gris-tint);color:var(--ink-soft);
+    padding:1px 7px;border-radius:99px;
+  }
+  .tab-btn.active .tab-count{background:var(--orange-tint);color:var(--orange-dark);}
+
+  /* Grouping */
+  .funder-group{margin-bottom:26px;}
+  .funder-head{
+    display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px dashed var(--line-strong);
+  }
+  .funder-head h3{
+    font-size:13px;margin:0;font-weight:800;color:var(--ink);letter-spacing:-0.01em;
+    display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .funder-head .funder-count{
+    font-size:11px;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);
+    padding:2px 9px;border-radius:99px;flex-shrink:0;
+  }
+  .funder-icon{
+    width:26px;height:26px;border-radius:8px;background:var(--orange-tint);color:var(--orange-dark);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex-shrink:0;
+  }
+
+  /* Grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 0 14px;
+    box-shadow:var(--shadow);cursor:pointer;position:relative;border-left:4px solid var(--gris);
+    transition:transform .12s ease, box-shadow .12s ease;overflow:hidden;
+  }
+  .card-cartel{
+    width:100%;height:210px;object-fit:contain;display:block;background:var(--gris-tint);border-bottom:1px solid var(--line);
+  }
+  .card-inner{padding:14px 16px 0;}
+  .card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(43,38,32,0.1);}
+  .card.estado-verde{border-left-color:var(--verde);}
+  .card.estado-azul{border-left-color:var(--azul);}
+  .card.estado-rosa{border-left-color:var(--rosa);}
+  .card.estado-gris{border-left-color:var(--gris);}
+  .card-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px;}
+  .card-title{font-weight:700;font-size:14.5px;line-height:1.3;letter-spacing:-0.01em;}
+  .badge{
+    font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;text-transform:uppercase;letter-spacing:0.03em;
+  }
+  .badge-verde{background:var(--verde-tint);color:var(--verde);}
+  .badge-azul{background:var(--azul-tint);color:var(--azul);}
+  .badge-rosa{background:var(--rosa-tint);color:var(--rosa);}
+  .badge-gris{background:var(--gris-tint);color:var(--gris);}
+  .card-fin{font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5;}
+  .card-fin b{color:var(--ink);}
+  .colectivo-tag{
+    display:inline-block;font-size:10.5px;font-weight:700;color:var(--orange-dark);background:var(--orange-tint);
+    padding:3px 9px;border-radius:99px;margin-bottom:10px;
+  }
+  .card-meta{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px dashed var(--line);}
+  .people{font-size:11.5px;color:var(--ink-soft);}
+  .people b{color:var(--ink);font-weight:600;}
+  .countdown{
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;padding:3px 8px;border-radius:7px;
+  }
+  .cd-urgent{background:#FBE7E0;color:var(--danger);}
+  .cd-warn{background:var(--orange-tint);color:var(--orange-dark);}
+  .cd-ok{background:var(--verde-tint);color:var(--verde);}
+  .cd-past{background:var(--gris-tint);color:var(--gris);}
+  .doc-progress{display:flex;gap:3px;margin-top:9px;}
+  .doc-progress i{flex:1;height:4px;border-radius:2px;background:var(--line);}
+  .doc-progress i.done{background:var(--verde);}
+  .doc-progress i.pending{background:var(--orange);}
+
+  .empty-state{
+    grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--muted);
+  }
+  .empty-state .big{font-size:15px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;}
+
+  /* Full-screen project view */
+  .overlay{
+    position:fixed;inset:0;background:rgba(43,38,32,0.35);
+    opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:40;
+  }
+  .overlay.open{opacity:1;pointer-events:auto;}
+  .drawer{
+    position:fixed;inset:0;width:100%;height:100%;
+    background:var(--bg);z-index:50;
+    opacity:0;transform:scale(0.98);pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease;
+    display:flex;flex-direction:column;
+  }
+  .drawer.open{opacity:1;transform:scale(1);pointer-events:auto;}
+  .drawer-head{
+    padding:18px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;
+    background:var(--surface);flex-shrink:0;
+  }
+  .drawer-head h2{font-size:18px;margin:0;font-weight:800;}
+  .close-x{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);padding:6px 10px;border-radius:9px;line-height:1;}
+  .close-x:hover{background:var(--line);color:var(--ink);}
+  .drawer-body{padding:28px 24px 40px;overflow-y:auto;flex:1;}
+  .drawer-body-inner{max-width:760px;margin:0 auto;}
+  .drawer-foot{padding:16px 24px;border-top:1px solid var(--line);background:var(--surface);display:flex;justify-content:space-between;gap:10px;flex-shrink:0;}
+  .drawer-foot-inner{max-width:760px;margin:0 auto;width:100%;display:flex;justify-content:space-between;gap:10px;}
+
+  .cartel-full{
+    width:100%;max-height:320px;object-fit:contain;border-radius:12px;background:var(--gris-tint);
+    border:1px solid var(--line);margin-bottom:18px;display:block;
+  }
+  .field{margin-bottom:15px;}
+  .field label{display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.03em;}
+  .field input[type=text], .field input[type=date], .field input[type=url], .field textarea, .field select{
+    width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line-strong);
+    font-family:inherit;font-size:13.5px;background:var(--surface);color:var(--ink);
+  }
+  .field input:focus, .field textarea:focus, .field select:focus{outline:2px solid var(--orange);outline-offset:-1px;}
+  .field textarea{resize:vertical;min-height:56px;}
+  .row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .estado-picker{display:flex;gap:8px;}
+  .estado-opt{
+    flex:1;text-align:center;padding:8px 4px;border-radius:9px;border:1.5px solid var(--line-strong);
+    cursor:pointer;font-size:11.5px;font-weight:700;color:var(--ink-soft);
+  }
+  .estado-opt.sel-verde{border-color:var(--verde);background:var(--verde-tint);color:var(--verde);}
+  .estado-opt.sel-azul{border-color:var(--azul);background:var(--azul-tint);color:var(--azul);}
+  .estado-opt.sel-rosa{border-color:var(--rosa);background:var(--rosa-tint);color:var(--rosa);}
+  .estado-opt.sel-gris{border-color:var(--gris);background:var(--gris-tint);color:var(--gris);}
+
+  .section-title{
+    font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--orange-dark);
+    margin:22px 0 10px;display:flex;justify-content:space-between;align-items:center;
+  }
+  .doc-item{
+    background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:9px;
+  }
+  .doc-item-top{display:flex;gap:8px;margin-bottom:8px;}
+  .doc-item-top select{flex:0 0 140px;}
+  .doc-item-top input{flex:1;}
+  .doc-item-row{display:flex;gap:8px;align-items:center;}
+  .doc-status{
+    font-size:11px;padding:5px 9px;border-radius:7px;border:1px solid var(--line-strong);font-weight:700;
+    cursor:pointer;background:var(--surface);
+  }
+  .doc-status.st-pendiente{color:var(--rosa);border-color:#EBC6D3;}
+  .doc-status.st-revision{color:var(--orange-dark);border-color:#F3D2AE;}
+  .doc-status.st-entregado{color:var(--verde);border-color:#C7DFCD;}
+  .doc-link{flex:1;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);}
+  .doc-nota{flex:1;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);}
+  .doc-remove{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px 6px;}
+  .doc-remove:hover{color:var(--danger);}
+  .add-doc-row{display:flex;gap:8px;}
+  .add-doc-row select{flex:0 0 160px;}
+
+  .file-note{
+    font-size:11.5px;color:var(--muted);background:var(--orange-tint);border:1px solid #F4D9BB;
+    padding:9px 11px;border-radius:9px;margin-top:4px;line-height:1.5;
+  }
+
+  .doc-preview{
+    width:100%;max-height:150px;object-fit:contain;border-radius:8px;background:var(--bg);
+    border:1px solid var(--line);margin-top:8px;display:none;
+  }
+  .doc-preview.show{display:block;}
+
+  /* Formación */
+  .form-item{
+    background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px;margin-bottom:11px;
+  }
+  .form-item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .form-item-head span{font-size:11px;font-weight:800;color:var(--orange-dark);text-transform:uppercase;letter-spacing:0.03em;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+  .form-grid .full{grid-column:1/-1;}
+  .form-grid label{display:block;font-size:10.5px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.02em;}
+  .form-grid input, .form-grid select{
+    width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--line-strong);font-family:inherit;font-size:12.5px;background:var(--surface);
+  }
+  .form-grid input:focus, .form-grid select:focus{outline:2px solid var(--orange);outline-offset:-1px;background:white;}
+  .add-form-btn{width:100%;margin-top:2px;}
+
+  /* Card progress bar */
+  .card-progress-wrap{margin-top:10px;}
+  .card-progress-bar{width:100%;height:6px;border-radius:4px;background:var(--line);overflow:hidden;}
+  .card-progress-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--orange),var(--verde));transition:width .3s ease;}
+  .card-progress-label{font-size:10px;color:var(--muted);margin-top:5px;font-weight:700;display:flex;justify-content:space-between;}
+
+  /* Objectives checklist (drawer) */
+  .obj-progress-wrap{margin-bottom:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;}
+  .obj-progress-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .obj-progress-top .pct{font-size:22px;font-weight:800;color:var(--orange-dark);letter-spacing:-0.02em;}
+  .obj-progress-top .cnt{font-size:11.5px;color:var(--muted);font-weight:600;}
+  .obj-progress-bar{width:100%;height:10px;border-radius:6px;background:var(--line);overflow:hidden;}
+  .obj-progress-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--orange),var(--verde));transition:width .3s ease;}
+  .obj-item{display:flex;align-items:center;gap:10px;padding:10px 11px;background:var(--surface);border:1px solid var(--line);border-radius:9px;margin-bottom:8px;}
+  .obj-checkbox{
+    width:20px;height:20px;border-radius:6px;border:2px solid var(--line-strong);cursor:pointer;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;font-size:13px;color:white;font-weight:800;background:var(--surface);
+    transition:background .12s ease, border-color .12s ease;
+  }
+  .obj-checkbox.checked{background:var(--verde);border-color:var(--verde);}
+  .obj-text{flex:1;font-size:13.5px;line-height:1.4;}
+  .obj-text.done{text-decoration:line-through;color:var(--muted);}
+
+  .projobj-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
+  .projobj-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px;}
+  .projobj-badge{flex-shrink:0;width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);display:flex;align-items:center;justify-content:center;font-size:12px;color:transparent;margin-top:1px;}
+  .projobj-badge.checked{background:var(--verde);border-color:var(--verde);color:white;}
+  .projobj-texto{flex:1;font-size:13.5px;line-height:1.4;font-weight:600;}
+  .projobj-texto.done{text-decoration:line-through;color:var(--muted);}
+  .projobj-meta{font-size:12px;color:var(--ink-soft);margin:4px 0 8px 32px;}
+  .projobj-chart-wrap{margin-left:32px;background:var(--bg);border-radius:9px;padding:6px 4px 0;}
+  .projobj-empty{font-size:12px;color:var(--muted);margin-left:32px;font-style:italic;}
+  .obj-remove{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 6px;flex-shrink:0;}
+  .obj-remove:hover{color:var(--danger);}
+  .add-obj-row{display:flex;gap:8px;margin-top:2px;}
+  .add-obj-row input{
+    flex:1;padding:9px 11px;border-radius:9px;border:1px solid var(--line-strong);font-family:inherit;font-size:13.5px;background:var(--surface);
+  }
+  .add-obj-row input:focus{outline:2px solid var(--orange);outline-offset:-1px;}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);
+    background:var(--ink);color:white;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;
+    opacity:0;pointer-events:none;transition:all .25s ease;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,0.25);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* Pantalla de inicio de sesión con Microsoft 365 */
+  .auth-gate{
+    position:fixed;inset:0;width:100%;height:100%;
+    background:var(--bg);z-index:100;
+    display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .auth-gate.hidden{display:none;}
+  .auth-gate-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:20px;
+    padding:40px 32px;max-width:380px;width:100%;text-align:center;box-shadow:var(--shadow);
+  }
+  .auth-gate-logo{width:64px;height:64px;object-fit:contain;margin:0 auto 18px;filter:drop-shadow(0 3px 8px rgba(238,123,43,0.35));display:block;}
+  .auth-gate-card h2{font-size:18px;margin:0 0 10px;font-weight:800;}
+  .auth-gate-card p{font-size:13px;color:var(--ink-soft);margin:0 0 22px;line-height:1.55;}
+  .auth-gate-card .btn{width:100%;justify-content:center;}
+  .auth-gate-error{color:var(--danger);font-size:12.5px;margin-top:14px;line-height:1.4;}
+  .auth-gate-spinner{font-size:12.5px;color:var(--muted);margin-top:14px;}
+
+  @media (max-width:800px){
+    .stats{grid-template-columns:repeat(2,1fr);}
+    .row-2{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="auth-gate" id="authGate">
+  <div class="auth-gate-card">
+    <img class="auth-gate-logo" src="data:image/png;base64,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" alt="Logotipo AFEDES">
+    <h2>Panel de Proyectos AFEDES</h2>
+    <p id="authGateMsg">Inicia sesión con tu cuenta de Microsoft 365 (@afedes.org) para acceder a los datos compartidos del equipo.</p>
+    <button class="btn btn-primary" id="btnSignIn">Iniciar sesión con Microsoft 365</button>
+    <div class="auth-gate-spinner" id="authGateSpinner" style="display:none;">Conectando…</div>
+    <div class="auth-gate-error" id="authGateError" style="display:none;"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="data:image/png;base64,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" alt="Logotipo AFEDES">
+      <div>
+        <h1>Panel de Proyectos</h1>
+        <p>AFEDES · Control de proyectos en ejecución</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="last-update mono" id="userBadge" style="display:none;"></span>
+      <span class="last-update mono" id="lastUpdate">—</span>
+      <button class="btn btn-ghost" id="btnExport">Exportar CSV</button>
+      <button class="btn btn-ghost" id="btnExportJson">Guardar copia</button>
+      <button class="btn btn-ghost" id="btnImportJson">Cargar copia</button>
+      <input type="file" id="fileImportJson" accept="application/json" style="display:none;">
+      <button class="btn btn-primary" id="btnNew">+ Nuevo proyecto</button>
+      <button class="btn btn-ghost" id="btnObjectivesDashboard">Cuadro mensual objetivos</button>
+      <button class="btn btn-ghost" id="btnSignOut" style="display:none;">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="num" id="statTotal">0</div>
+      <div class="lbl">Proyectos activos</div>
+    </div>
+    <div class="stat-card urgent">
+      <div class="num" id="statUrgent">0</div>
+      <div class="lbl">Finalizan en &lt; 30 días</div>
+    </div>
+    <div class="stat-card warn">
+      <div class="num" id="statDocsPend">0</div>
+      <div class="lbl">Documentos pendientes</div>
+    </div>
+    <div class="stat-card ok">
+      <div class="num" id="statFinalizados">0</div>
+      <div class="lbl">Finalizados</div>
+    </div>
+  </div>
+
+
+  <div class="panel-selector">
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Buscar proyecto o financiador…">
+      </div>
+      <select class="filter" id="filterEstado">
+        <option value="">Todos los estados</option>
+        <option value="azul">Aprobado</option>
+        <option value="rosa">Pendiente de aprobar</option>
+        <option value="gris">Finalizado</option>
+      </select>
+      <select class="filter" id="sortBy">
+        <option value="fecha">Ordenar: fecha fin</option>
+        <option value="nombre">Ordenar: nombre</option>
+        <option value="estado">Ordenar: estado</option>
+      </select>
+    </div>
+
+    <div class="legend">
+      <span><i class="dot" style="background:var(--azul)"></i> Aprobado</span>
+      <span><i class="dot" style="background:var(--rosa)"></i> Pendiente de aprobar</span>
+      <span><i class="dot" style="background:var(--gris)"></i> Finalizado</span>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+  </div>
+
+  <div class="panel-objetivos">
+    <div class="stats" id="statsObjetivos">
+      <div class="stat-card">
+        <div class="num" id="kpiTotalObjetivos">0</div>
+        <div class="lbl">Total de objetivos</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="kpiObjetivosCompletados">0</div>
+        <div class="lbl">Objetivos completados</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="kpiPorcentajeCompletado">0%</div>
+        <div class="lbl">% global completado</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="kpiProyectosRiesgo">0</div>
+        <div class="lbl">Proyectos en riesgo (&lt;50% objetivos)</div>
+      </div>
+    </div>
+
+    <div class="funder-group" id="rankingObjetivos">
+      <div class="funder-head">
+        <div class="funder-icon">⚑</div>
+        <div>
+          <h3>Ranking por objetivos completados</h3>
+          <div class="funder-count" id="rankingObjetivosCount">0 proyectos con objetivos</div>
+        </div>
+      </div>
+      <div id="rankingObjetivosChart" style="margin-bottom:14px;overflow-x:auto;"></div>
+      <div id="rankingObjetivosList"></div>
+    </div>
+  </div>
+
+  <div id="gridContainer"></div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2 id="drawerTitle">Nuevo proyecto</h2>
+    <button class="close-x" id="closeDrawer">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody">
+  <div class="drawer-body-inner">
+
+    <img id="cartelPreview" class="cartel-full" style="display:none;" alt="Cartel del proyecto">
+
+    <div class="field">
+      <label>Cartel del proyecto (URL de imagen)</label>
+      <input type="url" id="f_cartel" placeholder="https://www.afedes.org/wp-content/uploads/…">
+    </div>
+
+    <div class="field">
+      <label>Nombre del proyecto</label>
+      <input type="text" id="f_nombre" placeholder="Ej. Afedes Conecta">
+    </div>
+
+    <div class="field">
+      <label>Entidad financiadora</label>
+      <textarea id="f_financiador" placeholder="Ej. Fundación “la Caixa”"></textarea>
+    </div>
+
+    <div class="row-2">
+      <div class="field">
+        <label>Fecha de fin</label>
+        <input type="date" id="f_fecha">
+      </div>
+      <div class="field">
+        <label>Área / equipo</label>
+        <input type="text" id="f_area" placeholder="Ej. Olga (Sofía)">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Objetivo del proyecto</label>
+      <textarea id="f_objetivo" placeholder="Qué busca conseguir el proyecto…"></textarea>
+    </div>
+
+    <div class="field">
+      <label>Colectivo destinatario</label>
+      <input type="text" id="f_colectivo" placeholder="Ej. Personas jóvenes en riesgo de exclusión">
+    </div>
+
+    <div class="section-title">
+      <span>Coordinación interna (no visible en las tarjetas)</span>
+    </div>
+    <div class="row-2">
+      <div class="field">
+        <label>Persona que lo hace</label>
+        <input type="text" id="f_hace" placeholder="Nombre">
+      </div>
+      <div class="field">
+        <label>Persona que revisa</label>
+        <input type="text" id="f_revisa" placeholder="Nombre">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Estado del proyecto</label>
+      <div class="estado-picker" id="estadoPicker">
+        <div class="estado-opt" data-v="azul">Aprobado</div>
+        <div class="estado-opt" data-v="rosa">Pendiente</div>
+        <div class="estado-opt" data-v="gris">Finalizado</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Observaciones</label>
+      <textarea id="f_observaciones" placeholder="Notas, fin de servicio, condiciones especiales…"></textarea>
+    </div>
+
+    <div class="section-title">
+      <span>Objetivos y avance del proyecto</span>
+    </div>
+    <div class="panel-objetivos" style="padding-bottom:20px;">
+      <div class="obj-progress-wrap">
+        <div class="obj-progress-top">
+          <span class="pct" id="objPct">0%</span>
+          <span class="cnt" id="objCnt">0 de 0 completados</span>
+        </div>
+        <div class="obj-progress-bar"><div class="obj-progress-fill" id="objProgressFill" style="width:0%;"></div></div>
+      </div>
+      <div id="objetivosList"></div>
+      <div class="add-obj-row">
+        <input type="text" id="newObjTexto" placeholder="Añadir un objetivo o tarea…">
+        <button class="btn btn-ghost btn-sm" id="btnAddObjetivo">+ Añadir</button>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>Documentación y cartelería oficial</span>
+    </div>
+    <div id="docsList"></div>
+    <div class="add-doc-row">
+      <select id="newDocTipo">
+        <option>Convocatoria</option>
+        <option>Justificación</option>
+        <option>Cartelería</option>
+        <option>Resumen (2 hojas)</option>
+        <option>Boletín papel</option>
+        <option>Boletín digital</option>
+        <option>Foto/vídeo con cartel</option>
+        <option>Otro</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" id="btnAddDoc">+ Añadir documento</button>
+    </div>
+    <div class="file-note">
+      Este panel no almacena archivos binarios. Pega el enlace donde esté el archivo real (SharePoint, OneDrive…) y marca aquí el estado de entrega. Si el documento es de tipo "Cartelería" y el enlace apunta a una imagen, se mostrará automáticamente una previsualización.
+    </div>
+
+    <div class="section-title">
+      <span>Formación asociada al proyecto</span>
+    </div>
+    <div id="formacionesList"></div>
+    <button class="btn btn-ghost btn-sm add-form-btn" id="btnAddFormacion">+ Añadir formación</button>
+
+  </div>
+  </div>
+  <div class="drawer-foot">
+    <div class="drawer-foot-inner">
+      <button class="btn btn-danger" id="btnDelete">Eliminar proyecto</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" id="btnCancel">Cancelar</button>
+        <button class="btn btn-primary" id="btnSave">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="drawer" id="objDashboard">
+  <div class="drawer-head">
+    <h2>Cuadro mensual de objetivos</h2>
+    <button class="close-x" id="closeObjDashboard">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-body-inner">
+
+      <div class="field">
+        <label>Proyecto</label>
+        <select id="dashProjectSelect"></select>
+      </div>
+
+      <div class="field">
+        <label>Objetivo</label>
+        <select id="dashObjectiveSelect"></select>
+      </div>
+
+      <div class="field mono" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-top:12px;">
+        <span id="dashSummary">Selecciona proyecto y objetivo para ver la evolución mensual.</span>
+      </div>
+
+      <div id="dashChart" style="margin:14px 0;overflow-x:auto;"></div>
+
+      <div class="section-title">
+        <span>Evolución mensual</span>
+      </div>
+      <div id="dashSeriesTable"></div>
+      <button class="btn btn-ghost btn-sm" id="dashAddMonth" style="margin-top:8px;">+ Añadir mes</button>
+
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <div class="drawer-foot-inner">
+      <button class="btn btn-ghost" id="dashClose">Cerrar</button>
+      <button class="btn btn-primary" id="dashSave">Guardar evolución</button>
+    </div>
+  </div>
+</div>
+
+<div class="drawer" id="objProjectDash">
+  <div class="drawer-head">
+    <h2 id="projDashTitle">Objetivos y evolución</h2>
+    <button class="close-x" id="closeProjDash">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-body-inner" id="projDashBody"></div>
+  </div>
+  <div class="drawer-foot">
+    <div class="drawer-foot-inner" style="justify-content:flex-end;">
+      <button class="btn btn-ghost" id="projDashCloseBtn">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// Conexión con Microsoft 365 (MSAL) y SharePoint (Microsoft Graph)
+// ============================================================
+const OLD_LOCAL_STORAGE_KEY = 'afedes-proyectos-v6'; // datos de la versión anterior (solo en este navegador)
+
+const GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
+const SP_HOSTNAME = 'afedes.sharepoint.com';
+const SP_SITE_PATH = 'intranet';
+const SP_LIST_NAME = 'ProyectosAFEDES';
+const SP_JSON_COLUMN_DISPLAY_NAME = 'DatosJSON';
+const GRAPH_SCOPES = ['Sites.ReadWrite.All'];
+
+const msalConfig = {
+  auth: {
+    clientId: '008f25be-1f29-4748-97f0-72a3e168f686',
+    authority: 'https://login.microsoftonline.com/6c96a860-24ed-4218-9a54-917137eeb72d',
+    redirectUri: window.location.origin + window.location.pathname
+  },
+  cache: {
+    cacheLocation: 'localStorage',
+    storeAuthStateInCookie: false
+  }
+};
+const msalInstance = new msal.PublicClientApplication(msalConfig);
+
+let graphSiteId = null;
+let graphListId = null;
+let graphJsonFieldName = null;
+
+function mostrarErrorAuth(mensaje){
+  const el = document.getElementById('authGateError');
+  if(el){ el.textContent = mensaje; el.style.display = 'block'; }
+  const sp = document.getElementById('authGateSpinner');
+  if(sp) sp.style.display = 'none';
+  const btn = document.getElementById('btnSignIn');
+  if(btn) btn.style.display = 'inline-flex';
+}
+
+async function obtenerTokenGraph(interactivoSiHaceFalta){
+  const cuenta = msalInstance.getActiveAccount();
+  if(!cuenta) throw new Error('No hay ninguna sesión de Microsoft 365 iniciada.');
+  try{
+    const res = await msalInstance.acquireTokenSilent({ scopes: GRAPH_SCOPES, account: cuenta });
+    return res.accessToken;
+  }catch(e){
+    if(!interactivoSiHaceFalta) throw e;
+    const res = await msalInstance.acquireTokenPopup({ scopes: GRAPH_SCOPES });
+    return res.accessToken;
+  }
+}
+
+async function graphRequest(urlOrPath, options={}){
+  const token = await obtenerTokenGraph(true);
+  const url = urlOrPath.startsWith('http') ? urlOrPath : GRAPH_BASE + urlOrPath;
+  const res = await fetch(url, {
+    method: options.method || 'GET',
+    headers: {
+      'Authorization': 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+  });
+  if(!res.ok){
+    let detalle = '';
+    try{ detalle = JSON.stringify(await res.json()); }catch(e){}
+    const err = new Error(`Graph API ${res.status}: ${detalle}`);
+    err.status = res.status;
+    throw err;
+  }
+  if(res.status === 204) return null;
+  const texto = await res.text();
+  return texto ? JSON.parse(texto) : null;
+}
+
+async function resolverSitioYLista(){
+  if(graphSiteId && graphListId && graphJsonFieldName) return;
+  const site = await graphRequest(`/sites/${SP_HOSTNAME}:/${SP_SITE_PATH}`);
+  graphSiteId = site.id;
+  const list = await graphRequest(`/sites/${graphSiteId}/lists/${encodeURIComponent(SP_LIST_NAME)}?$expand=columns`);
+  graphListId = list.id;
+  const col = (list.columns || []).find(c => c.displayName === SP_JSON_COLUMN_DISPLAY_NAME);
+  if(!col) throw new Error(`No se encontró la columna "${SP_JSON_COLUMN_DISPLAY_NAME}" en la lista "${SP_LIST_NAME}". Revisa que exista tal cual en SharePoint.`);
+  graphJsonFieldName = col.name;
+}
+
+// Convierte un proyecto (objeto en memoria) en los "fields" que espera Graph al crear/actualizar un elemento de lista.
+function proyectoAFields(p){
+  const { id, _spId, ...resto } = p;
+  return {
+    Title: p.nombre || '(sin nombre)',
+    [graphJsonFieldName]: JSON.stringify(resto)
+  };
+}
+
+// Convierte un elemento de la lista de SharePoint (tal como lo devuelve Graph) en un proyecto para usar en la app.
+function fieldsAProyecto(item){
+  let datos = {};
+  try{
+    datos = JSON.parse((item.fields && item.fields[graphJsonFieldName]) || '{}');
+  }catch(e){
+    console.error('Proyecto con JSON inválido en el elemento de SharePoint', item.id, e);
+  }
+  return { ...datos, id: String(item.id), _spId: String(item.id) };
+}
+
+async function graphObtenerTodosLosProyectos(){
+  await resolverSitioYLista();
+  let items = [];
+  let url = `/sites/${graphSiteId}/lists/${graphListId}/items?$expand=fields&$top=200`;
+  while(url){
+    const data = await graphRequest(url);
+    items = items.concat(data.value || []);
+    url = data['@odata.nextLink'] || null;
+  }
+  return items.map(fieldsAProyecto);
+}
+
+async function graphCrearProyecto(p){
+  await resolverSitioYLista();
+  const creado = await graphRequest(`/sites/${graphSiteId}/lists/${graphListId}/items`, {
+    method: 'POST',
+    body: { fields: proyectoAFields(p) }
+  });
+  return fieldsAProyecto(creado);
+}
+
+async function graphActualizarProyecto(p){
+  await resolverSitioYLista();
+  if(!p._spId) throw new Error('Este proyecto no tiene identificador de SharePoint; no se puede actualizar.');
+  await graphRequest(`/sites/${graphSiteId}/lists/${graphListId}/items/${p._spId}/fields`, {
+    method: 'PATCH',
+    body: proyectoAFields(p)
+  });
+  return p;
+}
+
+async function graphEliminarProyecto(p){
+  await resolverSitioYLista();
+  if(!p._spId) return;
+  await graphRequest(`/sites/${graphSiteId}/lists/${graphListId}/items/${p._spId}`, { method: 'DELETE' });
+}
+
+// Sustituye TODOS los proyectos de la lista compartida por los indicados (usado al "Cargar copia").
+async function graphReemplazarTodo(nuevosProyectos){
+  await resolverSitioYLista();
+  const actuales = await graphObtenerTodosLosProyectos();
+  for(const p of actuales){
+    await graphEliminarProyecto(p);
+  }
+  const creados = [];
+  for(const p of nuevosProyectos){
+    creados.push(await graphCrearProyecto(p));
+  }
+  return creados;
+}
+
+async function iniciarSesion(){
+  const btn = document.getElementById('btnSignIn');
+  const spinner = document.getElementById('authGateSpinner');
+  const err = document.getElementById('authGateError');
+  if(err) err.style.display = 'none';
+  if(btn) btn.style.display = 'none';
+  if(spinner) spinner.style.display = 'block';
+  try{
+    const res = await msalInstance.loginPopup({ scopes: GRAPH_SCOPES });
+    msalInstance.setActiveAccount(res.account);
+    await continuarTrasIniciarSesion();
+  }catch(e){
+    console.error(e);
+    mostrarErrorAuth('No se pudo iniciar sesión: ' + (e && e.message ? e.message : e));
+  }
+}
+
+async function cerrarSesion(){
+  const cuenta = msalInstance.getActiveAccount();
+  try{
+    await msalInstance.logoutPopup({ account: cuenta });
+  }catch(e){ /* si falla el popup, igualmente recargamos */ }
+  window.location.reload();
+}
+
+async function continuarTrasIniciarSesion(){
+  const cuenta = msalInstance.getActiveAccount();
+  const gate = document.getElementById('authGate');
+  const userBadge = document.getElementById('userBadge');
+  const signOutBtn = document.getElementById('btnSignOut');
+  if(cuenta && userBadge){
+    userBadge.textContent = cuenta.username || cuenta.name || 'Sesión iniciada';
+    userBadge.style.display = 'inline-flex';
+  }
+  if(signOutBtn) signOutBtn.style.display = 'inline-flex';
+  if(gate) gate.classList.add('hidden');
+  await loadData();
+}
+
+async function inicializarAutenticacion(){
+  const cuentas = msalInstance.getAllAccounts();
+  if(cuentas.length > 0){
+    msalInstance.setActiveAccount(cuentas[0]);
+    document.getElementById('btnSignIn').style.display = 'none';
+    document.getElementById('authGateSpinner').style.display = 'block';
+    try{
+      await continuarTrasIniciarSesion();
+    }catch(e){
+      console.error(e);
+      mostrarErrorAuth('No se pudo recuperar la sesión: ' + (e && e.message ? e.message : e));
+    }
+  }
+  // si no hay cuenta en caché, se queda mostrando el botón "Iniciar sesión con Microsoft 365"
+}
+
+document.getElementById('btnSignIn').addEventListener('click', iniciarSesion);
+document.getElementById('btnSignOut').addEventListener('click', cerrarSesion);
+
+let proyectos = [];
+let currentId = null;
+let currentEstado = 'azul';
+let currentDocs = [];
+let currentFormaciones = [];
+let currentObjetivos = [];
+let activeTab = 'todos';
+
+const seedData = [
+  {nombre:"Afedes Lucha", financiador:"Dirección General de Servicios Sociales e Inmigración del Gobierno de Canarias. Subvención 89.730 €. Periodo 01/09/2025–31/10/2026.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-10-31", area:"Olga (Sofía)", hace:"Amanda", revisa:"Olga", estado:"azul", observaciones:"", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"3º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/b7adc5b4f16c/boletin-informativo-160326"}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: 40 personas participantes en entrevistas de acogida y diagnóstico social inicial, de las cuales el 60% serán mujeres (24).",completado:false},{texto:"Objetivo 2: 40 personas participantes en itinerarios personalizados de intervención social.",completado:false},{texto:"Objetivo 3: 32 personas participantes en sesiones de apoyo, orientación y asesoramiento e intervención individual y/o grupal.",completado:false},{texto:"Objetivo 4: 36 personas participantes en acompañamiento y seguimiento periódico.",completado:false},{texto:"Objetivo 5: 40 personas participantes en la coordinación con agentes sociales del territorio.",completado:false},{texto:"Objetivo 6: 25 mujeres participantes en acciones de empoderamiento y autoestima.",completado:false},{texto:"Objetivo 7: 32 personas participantes en sensibilización en igualdad de género, corresponsabilidad y violencia de género.",completado:false},{texto:"Objetivo 8: 10 personas participantes en información y apoyo en la tramitación de prestaciones sociales (alimentación, vivienda, suministros, etc.).",completado:false},{texto:"Objetivo 9: 24 personas participantes en la cobertura de necesidades básicas (alimentación, higiene, material escolar, etc.).",completado:false},{texto:"Objetivo 10: 28 personas participantes en orientación sobre derechos y servicios socio-comunitarios.",completado:false},{texto:"Objetivo 11: 36 personas participantes en entrenamiento de habilidades sociales.",completado:false},{texto:"Objetivo 12: 24 personas participantes en alfabetización digital (uso de dispositivos, apps, gestiones online, etc.).",completado:false},{texto:"Objetivo 13: 28 personas participantes en acciones de gestión de finanzas personales y acceso a recursos online.",completado:false},{texto:"Objetivo 14: 24 personas participantes en la promoción de hábitos de vida saludables (alimentación, deporte, ocio, autocuidado, prevención de adicciones).",completado:false},{texto:"Objetivo 15: 20 personas participantes en actividades comunitarias de sensibilización en igualdad y convivencia.",completado:false},{texto:"Objetivo 16: 24 personas participantes en espacios de \"café comunitario\" para mejorar la socialización.",completado:false},{texto:"Objetivo 17: 15 personas participantes en sesiones grupales de mindfulness o relajación.",completado:false},{texto:"Objetivo 18: 10 personas participantes en actividades de competencia digital intergeneracional a través de la realidad virtual.",completado:false}]},
+  {nombre:"Afedes Contigo", financiador:"Proyecto de interés social financiado con cargo a la asignación tributaria del IRPF 2025. Consejería de Bienestar Social, Igualdad, Juventud, Infancia y Familias del Gobierno de Canarias.", cartel:"https://www.afedes.org/wp-content/uploads/2026/01/Afedes-Contigo-1080x675.png", objetivo:"Atender las necesidades básicas de personas y familias en situación de pobreza y vulnerabilidad; mejorar la calidad de vida, favorecer la inclusión, promover el uso responsable de recursos y reducir las brechas de género.", colectivo:"Personas y familias en situación de pobreza y vulnerabilidad social.", fecha:"2026-12-31", area:"Olga (Sofía)", hace:"Liliana", revisa:"Olga", estado:"azul", observaciones:"", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"4º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/806e0ab0bcb0/boletin-informativo-junio-150626"}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: 55 personas participantes en la recepción, acogimiento y diagnóstico inicial de las personas al servicio.",completado:false},{texto:"Objetivo 2: 55 personas participantes en información, asesoramiento y orientación en el acceso a los recursos.",completado:false},{texto:"Objetivo 3: 55 personas participantes en la cobertura de necesidades básicas.",completado:false},{texto:"Objetivo 4: 8 personas participantes en la mejora de competencias a través de Realidad Virtual.",completado:false},{texto:"Objetivo 5: 55 personas participantes en acciones de economía doméstica con herramientas digitales.",completado:false},{texto:"Objetivo 6: 40 personas participantes en actividades de igualdad y sensibilización (igualdad de oportunidades, conciliación de la vida personal, familiar y laboral, prevención de la violencia de género, etc.).",completado:false},{texto:"Objetivo 7: 30 personas participantes en espacios de debate y empoderamiento.",completado:false},{texto:"Objetivo 8: 55 personas participantes en la evaluación y valoración del proyecto.",completado:false},{texto:"Objetivo 9: Al menos 3 coordinaciones en red con agentes sociales para la derivación de personas beneficiarias, coordinar los recursos y complementar los servicios.",completado:false}]},
+  {nombre:"Reparto de productos de primera necesidad (2025)", financiador:"Consejería Insular de Acción Social, Inclusión, Voluntariado y Participación Ciudadana del Cabildo Insular de Tenerife.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-04-30", area:"Olga (Sofía)", hace:"Amanda", revisa:"Olga", estado:"gris", observaciones:"Finalizado abril 2026.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"2º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/4ef385a9aa9d/boletin-informativo-160226"}], formaciones:[], objetivosLista:[]},
+  {nombre:"Reparto de productos de primera necesidad (2026)", financiador:"Consejería Insular de Acción Social, Inclusión, Voluntariado y Participación Ciudadana del Cabildo Insular de Tenerife.", cartel:"", objetivo:"", colectivo:"", fecha:"2027-04-30", area:"Olga (Sofía)", hace:"Amanda", revisa:"Olga", estado:"azul", observaciones:"", docs:[], formaciones:[], objetivosLista:[{texto:"Objetivo 1: Solicitar el informe de derivación o informe social de las personas destinatarias (50 unidades de convivencia aproximadamente).",completado:false},{texto:"Objetivo 2: Reparto de tarjetas o bonos prepago (obligatorio) y/o reparto de productos de primera necesidad, para 50 unidades de convivencia aproximadamente, con un total de 170 beneficiarias (teniendo en cuenta a todos los miembros de la unidad de convivencia).",completado:false},{texto:"Objetivo 3: Formarse en un certificado profesional y/o alcanzar la inserción laboral (con certificado de inserción laboral), dirigido al menos al 10% de las personas participantes directas.",completado:false}]},
+  {nombre:"Revalorízate con Afedes", financiador:"Fundación “la Caixa”.", cartel:"https://www.afedes.org/wp-content/uploads/2026/01/Revalorizate-con-Afedes-1080x675.png", objetivo:"Prevenir conductas discriminatorias, promover competencias cívicas y de convivencia, impulsar el autoconocimiento y la autoestima, fomentar el compromiso social y prevenir el acoso escolar y el ciberbullying.", colectivo:"Jóvenes.", fecha:"2026-12-31", area:"Olga (Sofía)", hace:"Amanda", revisa:"Olga", estado:"azul", observaciones:"Fin de servicio: 31/07/2026.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"2º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/938c5949de70/boletin-informativo-26012026"}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: 10 coordinaciones con los diferentes agentes sociales.",completado:false},{texto:"Objetivo 2: «Cambia el rumbo»: prevenir conductas discriminatorias, dirigido a 60 personas participantes.",completado:false},{texto:"Objetivo 3: «La solución está en la unión»: fomentar competencias cívicas y de convivencia, dirigido a 60 personas participantes.",completado:false},{texto:"Objetivo 4: «Me valoro, te valoro»: impulsar el autoconocimiento y la autoestima, dirigido a 60 personas participantes.",completado:false},{texto:"Objetivo 5: «Desafío RV»: taller de realidad virtual dirigido a fortalecer las competencias digitales de 20 personas participantes.",completado:false},{texto:"Objetivo 6: «Acciones que suman»: los/as jóvenes diseñan y ejecutan una acción solidaria dentro de la comunidad local, con 25 personas participantes.",completado:false},{texto:"Objetivo 7: «Convivencia en acción»: taller en el que se analizan situaciones de acoso escolar y ciberbullying, dirigido a 30 personas participantes.",completado:false},{texto:"Objetivo 8: «Fuerza en femenino»: promover el empoderamiento de las mujeres jóvenes, dirigido a 60 personas participantes.",completado:false}]},
+  {nombre:"Mujeres que cuidan", financiador:"Donación Tayda.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-11-30", area:"Olga (Sofía)", hace:"Liliana", revisa:"Olga", estado:"azul", observaciones:"Vídeo técnico grabado por Sofi con Zori, Lili o Mónica, y cartel para la web de Tayda.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"3º Trimestre",link:""},{tipo:"Boletín digital",estado:"pendiente",nota:"agosto",link:""}], formaciones:[], objetivosLista:[]},
+  {nombre:"Banco de alimentos (Hiper Dino y otras donaciones)", financiador:"Fundación DinoSol, Hiper Dino y otras donaciones (Mónica visibiliza en redes esas donaciones).", cartel:"https://www.afedes.org/wp-content/uploads/2026/01/formato_proyecto_bco_central.png", objetivo:"Responder a la demanda de alimentos de familias en situación o riesgo de exclusión social mediante la entrega semanal de bolsas de alimentos.", colectivo:"Familias que atraviesan dificultades económicas y se encuentran en situación o riesgo de exclusión social (alrededor de 60 familias).", fecha:"2026-12-31", area:"Olga (Sofía)", hace:"Amanda", revisa:"Olga", estado:"azul", observaciones:"Vídeo con técnica y usuaria grabando los días de auditoría, con Zori y Amanda junto a Mónica.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"4º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/806e0ab0bcb0/boletin-informativo-junio-150626"}], formaciones:[], objetivosLista:[]},
+  {nombre:"Banco de alimentos (BancoTeide)", financiador:"Asociación Banco de Alimentos de Tenerife (BancoTeide).", cartel:"", objetivo:"", colectivo:"", fecha:"2026-12-31", area:"Olga (Sofía)", hace:"Liliana", revisa:"Olga", estado:"azul", observaciones:"Fin de servicio: 30/07/2026.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"4º Trimestre",link:""},{tipo:"Boletín digital",estado:"pendiente",nota:"julio",link:""}], formaciones:[], objetivosLista:[]},
+  {nombre:"Afedes Capacita 360", financiador:"Fundación “la Caixa”.", cartel:"https://www.afedes.org/wp-content/uploads/2026/02/Capacita-360-1080x675.png", objetivo:"Fortalecer competencias blandas (soft skills) en personas en situación de vulnerabilidad social a través de simuladores de realidad virtual (VR), combinando innovación técnica y acompañamiento integral.", colectivo:"Personas desempleadas en situación de vulnerabilidad social y económica de la comarca norte de Tenerife.", fecha:"2026-10-20", area:"Olga (Sofía)", hace:"Liliana", revisa:"Olga", estado:"azul", observaciones:"Fin de servicio: 31/07/2026.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"1º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/4ef385a9aa9d/boletin-informativo-160226"}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: Realizar un diagnóstico competencial individual al 100 % de las personas participantes y desarrollar al menos un 30 % sus competencias transversales (soft skills) mediante entrenamiento grupal con simuladores de realidad virtual (con un 90% de las personas participantes), evaluando la mejora a través de cuestionarios digitales en tres niveles y observación directa (con la elaboración del informe competencial de cada participante).",completado:false},{texto:"Objetivo 2: Proporcionar apoyo psicosocial, dotándolas de autonomía y poniendo en valor sus potencialidades y capacidades, al menos al 80 % de las personas participantes, logrando una mejora del 20% en autoestima y confianza personal medida con cuestionarios validados pre y post intervención.",completado:false},{texto:"Objetivo 3: Asegurar que al menos el 50% de las personas participantes reciban apoyo para cubrir sus necesidades básicas (bonos/ bolsas de alimentos), de manera que puedan centrarse plenamente en su desarrollo profesional y participar de manera continua en las actividades orientadas a mejorar su empleabilidad.",completado:false},{texto:"Objetivo 4: Informar y/o acompañar al menos al 70% de las personas participantes en el acceso a recursos comunitarios, formativos, de empleo o emprendimiento, de conciliación, etc garantizando que se beneficien de las oportunidades disponibles y fortalezcan sus redes de apoyo para mejorar su situación sociolaboral..",completado:false},{texto:"Objetivo 5: Lograr que al menos el 40 % de las personas participantes accedan a recursos sociales, de empleo, autoempleo, formación de certificados de profesionalidad,... y que el 20 % logre incorporarse al mercado laboral por cuenta ajena o propia.",completado:false}]},
+  {nombre:"Afedes Joven en Acción", financiador:"Dirección General de Juventud del Gobierno de Canarias, cofinanciado por el Fondo Social Europeo Plus.", cartel:"https://www.afedes.org/wp-content/uploads/2026/01/Afedes-Joven-en-Accion-peq-1000x675.jpg", objetivo:"Mejorar la empleabilidad y fomentar el emprendimiento de las personas jóvenes participantes, con un enfoque inclusivo y equitativo.", colectivo:"Personas jóvenes menores de 35 años y mujeres emprendedoras en riesgo de exclusión, vulnerabilidad o con menos oportunidades.", fecha:"2026-12-28", area:"Sofi/José", hace:"Jaqueline", revisa:"José", estado:"azul", observaciones:"", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"4º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/01eee619f748/boletin-informativo-mayo-180526"}], formaciones:[], objetivosLista:[{texto:"Personas beneficiarias totales: 100 (60 mujeres, 30 hombres, 10 no binarias)",completado:false},{texto:"Personal contratado con subvención: 2 personas (1 Técnico/a de Empresas y Emprendimiento + 1 Técnico/a de Inserción)",completado:false},{texto:"Jóvenes formados en competencias transversales: 40 (satisfacción ≥85%)",completado:false},{texto:"Itinerarios de inserción laboral ejecutados: ≥40",completado:false},{texto:"Tasa de inserción laboral: ≥25% de los 40 itinerarios",completado:false},{texto:"Itinerarios de emprendimiento: ≥20",completado:false},{texto:"Empresas creadas: 5",completado:false},{texto:"Mujeres en mentorías especializadas: ≥4",completado:false},{texto:"Empresas contactadas (prospección): ≥50",completado:false},{texto:"Acciones de intermediación laboral: ≥40",completado:false},{texto:"Campañas de dinamización (fomento comercio local): 4",completado:false},{texto:"Casos de éxito visibilizados: 5 (60% mujeres)",completado:false},{texto:"Campañas en redes sociales: 10",completado:false},{texto:"Charlas y talleres: 40 participantes",completado:false},{texto:"Perfil de edad de participantes: ≥60% entre 12 y 30 años",completado:false},{texto:"Sedes disponibles como contraparte: 4",completado:false},{texto:"Gafas de realidad virtual (NeoSkills): 15",completado:false},{texto:"Responsable de Área (contrato indefinido): 15h/semana",completado:false},{texto:"Participación voluntaria: 6 personas",completado:false},{texto:"Nota de prensa: 1 (prevista 06/04/2026)",completado:false},{texto:"Boletín de email marketing: 1 (previsto 09/03/2026)",completado:false}]},
+  {nombre:"PAI – Servicio Autoempleo Incorpora", financiador:"Fundación “la Caixa”.", cartel:"https://www.afedes.org/wp-content/uploads/2026/02/PAI-2026-1080x675.png", objetivo:"Impulsar el autoempleo de personas con inquietudes empresariales mediante asesoramiento, formación y acompañamiento en la creación de empresas.", colectivo:"Personas emprendedoras.", fecha:"2026-12-28", area:"Sofi/José", hace:"Nirma", revisa:"José", estado:"azul", observaciones:"Resumen realizado con PFI Incorpora y Competencia Digital.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"1º Trimestre",link:""},{tipo:"Boletín digital",estado:"pendiente",nota:"julio",link:""}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: 60 participantes",completado:false},{texto:"Objetivo 2: 25 empresas creadas",completado:false},{texto:"Objetivo 3: 3 notas de prensa/casos de éxito",completado:false},{texto:"Objetivo 4: 20 Cursos deTrabajando en Digital finalizados",completado:false},{texto:"Objetivo 5: 20 Packs PAI finalizados",completado:false}]},
+  {nombre:"Mentoring y Microcréditos", financiador:"Fundación YBS.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-12-28", area:"Sofi/José", hace:"Nirma", revisa:"José", estado:"azul", observaciones:"", docs:[], formaciones:[], objetivosLista:[{texto:"Objetivo 1: 20 E. Soc. en Mentoring",completado:false},{texto:"Objetivo 2: 5 Créditos concedidos",completado:false}]},
+  {nombre:"Proyecto Gastos Inventariables 2024", financiador:"Consejería Insular de Acción Social, Inclusión, Voluntariado y Participación Ciudadana del Cabildo Insular de Tenerife.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-03-31", area:"José", hace:"Mónica", revisa:"José", estado:"gris", observaciones:"Finalizado marzo 2026.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"2º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/b7adc5b4f16c/boletin-informativo-160326"}], formaciones:[], objetivosLista:[]},
+  {nombre:"Proyecto Gastos Inventariables 2025", financiador:"Consejería Insular de Acción Social, Inclusión, Voluntariado y Participación Ciudadana del Cabildo Insular de Tenerife.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-03-30", area:"José", hace:"Mónica", revisa:"José", estado:"gris", observaciones:"Finalizado marzo 2026.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"2º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/b7adc5b4f16c/boletin-informativo-160326"}], formaciones:[], objetivosLista:[]},
+  {nombre:"Afedes Contigo Inversión", financiador:"Proyecto de interés social financiado con cargo a la asignación tributaria del IRPF 2025. Consejería de Bienestar Social, Igualdad, Juventud, Infancia y Familias del Gobierno de Canarias.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-12-31", area:"José", hace:"Mónica", revisa:"José", estado:"azul", observaciones:"2 o 3 publicaciones del proyecto, al inicio y al final.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"4º Trimestre",link:""},{tipo:"Boletín digital",estado:"pendiente",nota:"octubre",link:""}], formaciones:[], objetivosLista:[]},
+  {nombre:"Incorpora", financiador:"Fundación “la Caixa”.", cartel:"https://www.afedes.org/wp-content/uploads/2023/01/Incorpora-Cuadrado-1-1080x675.jpg", objetivo:"Facilitar el acceso al mundo laboral de colectivos especialmente vulnerables mediante itinerarios personalizados de inserción, intermediación laboral y colaboración con empresas y entidades del territorio.", colectivo:"Personas en situación o riesgo de exclusión social y personas con discapacidad.", fecha:"2026-12-28", area:"Sofi", hace:"María B", revisa:"Sofi", estado:"azul", observaciones:"Resumen realizado con PFI Incorpora y Competencia Digital.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"3º Trimestre",link:""},{tipo:"Boletín digital",estado:"pendiente",nota:"agosto",link:""}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: 120 Inserciones totales",completado:false},{texto:"Objetivo 2: 120 Inserciones con intermediación",completado:false},{texto:"Objetivo 3: 115 Ofertas gestionadas (intermediación + protegidas)",completado:false}]},
+  {nombre:"PFI – Punto Formación Incorpora", financiador:"Fundación “la Caixa”.", cartel:"https://www.afedes.org/wp-content/uploads/2026/04/PFI-2026-1080x675.png", objetivo:"Mejorar la empleabilidad mediante acciones de capacitación y prácticas no laborales en empresas, para el empoderamiento y desarrollo de competencias técnicas y transversales.", colectivo:"Personas beneficiarias del Programa Incorpora Canarias: personas en exclusión social y personas con discapacidad.", fecha:"2026-11-30", area:"Sofi", hace:"Sara", revisa:"Sofi", estado:"azul", observaciones:"Fin de servicio: 30/07/2026.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"3º Trimestre",link:""},{tipo:"Boletín digital",estado:"pendiente",nota:"septiembre",link:""}], formaciones:[], objetivosLista:[]},
+  {nombre:"Activando tu Futuro con Afedes", financiador:"Fondos del Marco Estratégico Desarrollo Insular (MEDI) del Cabildo de Tenerife y Fondo de Desarrollo de Canarias (FDCAN) de la Comunidad Autónoma de Canarias.", cartel:"https://www.afedes.org/wp-content/uploads/2026/01/Activando-el-futuro-con-Afedes-1000x675.jpg", objetivo:"Favorecer la inserción de personas desempleadas mediante itinerarios personalizados de información, orientación, asesoramiento, inserción y formación con prácticas en empresas.", colectivo:"Personas desempleadas con escaso nivel de estudios, con preferencia para mujeres y colectivos de difícil inserción.", fecha:"2026-11-18", area:"Sofi", hace:"Afra", revisa:"Sofi", estado:"azul", observaciones:"", docs:[{tipo:"Resumen (2 hojas)",estado:"entregado",link:""},{tipo:"Boletín papel",estado:"pendiente",nota:"2º Trimestre (sacar en el tercero o cuarto el oficial)",link:""},{tipo:"Boletín digital",estado:"pendiente",nota:"enero 2026 / 01-02-2026",link:""}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: Desarrollar 80 itinerarios personalizados para diagnosticar las necesidades y demandas de las personas participantes y prestarles servicios de información, orientación, asesoramiento, formación e inserción, donde el 85% serán personas desempleadas de difícil inserción y al menos el 75% serán mujeres.",completado:false},{texto:"Objetivo 2: Realizar como mínimo 5 acciones formativas profesionalizantes presenciales en las que al menos 80 personas se formen en alguna de las siguientes especialidades del sector servicios: limpieza ecológica y sostenible; marketing y venta de productos y/o servicios locales y/o artesanales; ayudante de cocina (cocina de kilómetro 0); empaquetado y envasado sostenible y ecodiseño; servicio de sala 4.0 (digitalización y sostenibilidad); pudiendo repetirse las acciones formativas que se consideren necesarias.",completado:false},{texto:"Objetivo 3: Las personas participantes que completen la formación profesionalizante y lo deseen realizarán prácticas en empresas (mínimo 50 horas)",completado:false},{texto:"Objetivo 4: Insertar laboralmente como mínimo al 25% de las personas participantes en el proyecto (mínimo 20 personas), de las cuales el 50% de las inserciones estarán relacionadas con la actividad formativa desarrollada o con el sector de servicios del proyecto.",completado:false}]},
+  {nombre:"Proinfancia", financiador:"Fundación “la Caixa”, coordinado por Fundación ECCA Social.", cartel:"https://www.afedes.org/wp-content/uploads/2021/01/proinfancia-1080x675.jpg", objetivo:"Romper la transmisión de la pobreza de padres a hijos, favoreciendo una infancia más sana y con igualdad de oportunidades para el desarrollo pleno de su potencial.", colectivo:"Familias con menores de 0 a 18 años en situación de pobreza y exclusión social.", fecha:"2026-09-30", area:"Sofi", hace:"Sandra", revisa:"Sofi", estado:"azul", observaciones:"Fin de servicio: 31/07/2026. Mínimo una publicación cada 15 días.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"3º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"Ya salió en digital",link:""}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: Entre 3 y 5 menores por grupo en servicios de logopedia I (12 sesiones por grupo).",completado:false},{texto:"Objetivo 2: Entre 3 y 5 menores por grupo en servicios de psicomotricidad (12 sesiones por grupo).",completado:false},{texto:"Objetivo 3: 8 menores en atención psicoterapéutica puntual (2 sesiones por menor).",completado:false},{texto:"Objetivo 4: 8 menores en atención psicoterapéutica individual (15 sesiones por grupo).",completado:false},{texto:"Objetivo 5: 8 menores y familia en atención psicoterapéutica familiar (10 sesiones por grupo).",completado:false}]},
+  {nombre:"Afedes Conecta", financiador:"Fundación “CajaCanarias”.", cartel:"https://www.afedes.org/wp-content/uploads/2026/01/1-980x693.png", objetivo:"Mejorar la inserción sociolaboral de personas en situación de vulnerabilidad en el norte de Tenerife, potenciando competencias, autonomía y oportunidades de empleo mediante itinerarios personalizados.", colectivo:"Personas en situación de vulnerabilidad de la zona norte de Tenerife, con especial atención a mujeres, jóvenes y mayores de 45 años.", fecha:"2026-10-31", area:"Sofi", hace:"Sandra", revisa:"Sofi", estado:"azul", observaciones:"", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"3º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/938c5949de70/boletin-informativo-26012026"}], formaciones:[], objetivosLista:[{texto:"Nº Personas participantes/talleres Diseño y desarrollo de los itinerarios personalizados de inserción sociolaboral. Con alta de acceso a la plataforma EmpleActiva para seguimiento y acceso a las ofertas de empleo: 40 directamente y 40 indirectamente con 12 inserciones laborales",completado:false},{texto:"20 plazas en Talleres de Apoyo psicosocial y desarrollo de habilidades blandas, Taller Entrenamiento de competencias a través de la realidad Virtual, Taller Gestión emocional y Mindfulness para el empleo",completado:false},{texto:"50 plazas en Talleres de Ruta de autodescubrimiento Laboral: Tallere Descubre tu talento, Competencias Digitales para la Vida y el Empleo, Elabora tu CV con Canva, Emprende: Crea tu propio proyecto local, Taller de Comunicación y Marca personal",completado:false},{texto:"50 ofertas gestionadas, 12 inserciones laborales en prospección de empresas.",completado:false},{texto:"Formación en Sectores Estratégicos con Demanda. (elegir 1)  Atención al cliente y ventas, Camarero-Personal de sala, Técnicas Profesionales de uñas y belleza de manos. 10 –15 plazas por formación y el 70% prácticas empresas",completado:false}]},
+  {nombre:"Creando Futuro con Afedes", financiador:"Servicio Público de Empleo Estatal (Ministerio de Trabajo y Economía Social) y Servicio Canario de Empleo del Gobierno de Canarias.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-10-28", area:"Sofi", hace:"Edelin", revisa:"Sofi", estado:"azul", observaciones:"", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"1º/2º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/938c5949de70/boletin-informativo-26012026"},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/4ef385a9aa9d/boletin-informativo-160226"}], formaciones:[], objetivosLista:[{texto:"Objetivo 1: 15 personas participantes (mínimo 8) en el Certificado de Profesionalidad de Confección y publicación de páginas Web (Nivel II).",completado:false},{texto:"Objetivo 2: Realizar Talleres de Orientación Laboral (individuales o grupales), en grupos de mínimo 12 personas cada uno, alcanzando un mínimo de 70 plazas totales y 70 personas diferentes.",completado:false},{texto:"Objetivo 3: Realizar un Taller de habilidades según las necesidades de las personas usuarias, con un mínimo de 8 personas por taller, alcanzando un mínimo de 70 plazas totales y 70 personas diferentes.",completado:false},{texto:"Objetivo 4: Impartir Formaciones Ocupacionales presenciales en Nuevas tecnologías relacionadas con el sector turístico (36h), Asesoría, venta y planificación de servicios turísticos online (36/150h), Agricultura ecológica (30h), Community Manager: Competencias digitales y redes sociales (36h) e Instalación de placas solares (50h).",completado:false},{texto:"Objetivo 5: Impartir Formaciones Ocupacionales Online: Carnet profesional de manipulador de alimentos (10h).",completado:false},{texto:"Objetivo 6: Lograr al menos 36 inserciones laborales con una duración mínima de 6 meses.",completado:false},{texto:"Objetivo 7: Atender con itinerario de inserción a 100 personas desempleadas (plazas), hasta un máximo de 140.",completado:false}]},
+  {nombre:"Trabajando en Digital", financiador:"Fundación “la Caixa”.", cartel:"https://www.afedes.org/wp-content/uploads/2025/02/trabajando-en-digital-999x675.jpg", objetivo:"Mejorar las competencias digitales de las personas usuarias del proyecto Incorpora.", colectivo:"Personas en situación o riesgo de exclusión social y personas con discapacidad, beneficiarias de Incorpora.", fecha:"2026-12-15", area:"Sofi", hace:"Sara", revisa:"Sofi", estado:"azul", observaciones:"2 o 3 publicaciones del proyecto, al inicio y al final.", docs:[{tipo:"Boletín papel",estado:"pendiente",nota:"4º Trimestre",link:""},{tipo:"Boletín digital",estado:"entregado",nota:"",link:"https://mailchi.mp/01eee619f748/boletin-informativo-mayo-180526"}], formaciones:[], objetivosLista:[]},
+  {nombre:"Gastos corrientes e inventariables 2026", financiador:"Consejería Insular de Acción Social, Inclusión, Voluntariado y Participación Ciudadana del Cabildo Insular de Tenerife.", cartel:"", objetivo:"", colectivo:"", fecha:"2027-03-30", area:"Katy", hace:"Mónica", revisa:"Katy", estado:"azul", observaciones:"", docs:[], formaciones:[], objetivosLista:[]},
+  {nombre:"Empresa de Inserción Activando Sueños", financiador:"Cofinanciado por el FSE+, en el marco del Programa FSE+ 2021-2027 Canarias, por el Servicio Canario de Empleo del Gobierno de Canarias y por el Servicio Público de Empleo Estatal.", cartel:"", objetivo:"", colectivo:"", fecha:"2026-12-19", area:"Katy", hace:"Sara", revisa:"Katiuska", estado:"azul", observaciones:"Carteles en Activando y en la web de Activando.", docs:[{tipo:"Boletín digital",estado:"pendiente",nota:"julio",link:""}], formaciones:[], objetivosLista:[]},
+  {nombre:"Caminos de Igualdad (Donación Afedes)", financiador:"Donación Afedes.", cartel:"", objetivo:"", colectivo:"", fecha:"", area:"Olga (Sofía)", hace:"", revisa:"", estado:"rosa", observaciones:"", docs:[], formaciones:[], objetivosLista:[]},
+];
+
+function normalizeFunder(text){
+  const t = (text||'').toLowerCase();
+  if(t.includes('la caixa')) return 'Fundación La Caixa';
+  if(t.includes('cajacanarias')) return 'Fundación CajaCanarias';
+  if(t.includes('ybs') || t.includes('youth business')) return 'Fundación YBS';
+  if(t.includes('dinosol') || t.includes('hiper dino')) return 'Fundación DinoSol / Hiper Dino';
+  if(t.includes('bancoteide') || t.includes('banco de alimentos de tenerife')) return 'Banco de Alimentos de Tenerife';
+  if(t.includes('tayda')) return 'Asociación Tayda';
+  if(t.includes('cabildo')) return 'Cabildo de Tenerife';
+  if(t.includes('gobierno de canarias') || t.includes('consejería') || t.includes('consejeria') || t.includes('dirección general') || t.includes('direccion general') || t.includes('irpf')) return 'Gobierno de Canarias';
+  if(t.includes('servicio canario de empleo') || t.includes('sepe') || t.includes('servicio público de empleo estatal') || t.includes('servicio publico de empleo estatal') || t.includes('ministerio de trabajo')) return 'Servicio Canario de Empleo / SEPE';
+  if(t.includes('fse') || t.includes('fondo social europeo')) return 'Gobierno de Canarias';
+  if(!text || !text.trim()) return 'Sin financiador asignado';
+  return text.trim();
+}
+
+function uid(){ return 'p' + Date.now() + Math.random().toString(36).slice(2,7); }
+
+// Migración de datos: si el proyecto ya guardado en el navegador no tiene
+// objetivos (por venir de una versión anterior de la app), se rellenan a
+// partir de los objetivos definidos en el código (seedData), SIN tocar nada
+// más del proyecto (estado, documentos, fechas, observaciones, objetivos que
+// ya estuvieran marcados como completados, series mensuales ya registradas, etc.).
+// También añade proyectos nuevos que existan en el código pero no en lo guardado.
+function migrarObjetivosDesdeSeed(){
+  const seedByName = new Map(seedData.map(s => [s.nombre, s]));
+  let cambios = 0;
+
+  proyectos.forEach(p=>{
+    // Unificar el antiguo estado "verde" (Aprobado sin servicios) con "azul" (Aprobado),
+    // ya que esa distinción ha dejado de usarse.
+    if(p.estado === 'verde'){
+      p.estado = 'azul';
+      cambios++;
+    }
+    const seed = seedByName.get(p.nombre);
+    const sinObjetivos = !Array.isArray(p.objetivosLista) || p.objetivosLista.length === 0;
+    if(seed && sinObjetivos && Array.isArray(seed.objetivosLista) && seed.objetivosLista.length > 0){
+      p.objetivosLista = JSON.parse(JSON.stringify(seed.objetivosLista));
+      cambios++;
+    }
+  });
+
+  const nombresExistentes = new Set(proyectos.map(p=>p.nombre));
+  seedData.forEach(s=>{
+    if(!nombresExistentes.has(s.nombre)){
+      proyectos.push({...s, id: uid()});
+      cambios++;
+    }
+  });
+
+  return cambios;
+}
+
+async function loadData(){
+  try{
+    proyectos = await graphObtenerTodosLosProyectos();
+  }catch(e){
+    console.error(e);
+    showToast('Error al conectar con la lista de SharePoint: ' + (e && e.message ? e.message : e));
+    proyectos = [];
+  }
+  document.getElementById('lastUpdate').textContent = 'Actualizado ' + new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}) + ' · lista compartida de SharePoint';
+  renderTabs();
+  render();
+}
+
+function renderTabs(){
+  const funders = [...new Set(proyectos.map(p=>normalizeFunder(p.financiador)))].sort();
+  if(!funders.includes(activeTab) && activeTab !== 'todos'){ activeTab = 'todos'; }
+  const tabsEl = document.getElementById('tabs');
+  const countFor = (f) => f === 'todos' ? proyectos.length : proyectos.filter(p=>normalizeFunder(p.financiador)===f).length;
+  const allTabs = ['todos', ...funders];
+  tabsEl.innerHTML = allTabs.map(f => `
+    <button class="tab-btn ${f===activeTab?'active':''}" data-tab="${escapeHtml(f)}">
+      ${f==='todos' ? 'Todos' : escapeHtml(f)}
+      <span class="tab-count">${countFor(f)}</span>
+    </button>
+  `).join('');
+  tabsEl.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ activeTab = btn.dataset.tab; renderTabs(); render(); });
+  });
+}
+
+function escapeHtml(s){
+  if(!s) return '';
+  return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function daysUntil(dateStr){
+  if(!dateStr) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(dateStr + 'T00:00:00');
+  return Math.round((d - today) / 86400000);
+}
+
+function countdownBadge(dateStr){
+  const days = daysUntil(dateStr);
+  if(days === null) return '<span class="countdown cd-past">sin fecha</span>';
+  if(days < 0) return '<span class="countdown cd-past">finalizó</span>';
+  if(days <= 30) return `<span class="countdown cd-urgent">${days} días</span>`;
+  if(days <= 90) return `<span class="countdown cd-warn">${days} días</span>`;
+  return `<span class="countdown cd-ok">${days} días</span>`;
+}
+
+function fmtDate(dateStr){
+  if(!dateStr) return 'Sin fecha';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('es-ES',{day:'2-digit',month:'short',year:'numeric'});
+}
+
+function estadoLabel(e){
+  return {verde:'Aprobado', azul:'Aprobado', rosa:'Pendiente', gris:'Finalizado'}[e] || e;
+}
+
+function funderInitial(name){
+  const clean = (name||'?').replace(/[“”"]/g,'').trim();
+  return clean.slice(0,2).toUpperCase();
+}
+
+// Devuelve los proyectos que coinciden con los filtros actuales (pestaña de
+// financiador, búsqueda y estado). La usan tanto la rejilla de proyectos como
+// las estadísticas y el ranking de objetivos, para que todo lo que se ve en
+// pantalla corresponda al mismo conjunto filtrado.
+function proyectosFiltradosActuales(){
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const estadoF = document.getElementById('filterEstado').value;
+  return proyectos.filter(p=>{
+    if(activeTab !== 'todos' && normalizeFunder(p.financiador) !== activeTab) return false;
+    if(q && !(p.nombre.toLowerCase().includes(q) || (p.financiador||'').toLowerCase().includes(q))) return false;
+    if(estadoF && p.estado !== estadoF) return false;
+    return true;
+  });
+}
+
+function actualizarDashboardObjetivos(){
+  let totalObjetivos = 0;
+  let objetivosCompletados = 0;
+  let proyectosEnRiesgo = 0;
+
+  proyectosFiltradosActuales().forEach(p=>{
+    const objetivos = p.objetivosLista || [];
+    const tot = objetivos.length;
+    const done = objetivos.filter(o=>o.completado).length;
+    if(tot > 0){
+      totalObjetivos += tot;
+      objetivosCompletados += done;
+      const pct = done / tot;
+      if(p.estado !== 'gris' && pct < 0.5){
+        proyectosEnRiesgo++;
+      }
+    }
+  });
+
+  const pctGlobal = totalObjetivos ? Math.round((objetivosCompletados / totalObjetivos) * 100) : 0;
+
+  const elTotal = document.getElementById('kpiTotalObjetivos');
+  const elDone = document.getElementById('kpiObjetivosCompletados');
+  const elPct = document.getElementById('kpiPorcentajeCompletado');
+  const elRisk = document.getElementById('kpiProyectosRiesgo');
+
+  if(elTotal) elTotal.textContent = totalObjetivos;
+  if(elDone) elDone.textContent = objetivosCompletados;
+  if(elPct) elPct.textContent = pctGlobal + '%';
+  if(elRisk) elRisk.textContent = proyectosEnRiesgo;
+}
+
+function renderRankingObjetivos(){
+  const cont = document.getElementById('rankingObjetivosList');
+  const chartEl = document.getElementById('rankingObjetivosChart');
+  const countEl = document.getElementById('rankingObjetivosCount');
+  if(!cont || !countEl) return;
+
+  const items = proyectosFiltradosActuales().map(p=>{
+    const objetivos = p.objetivosLista || [];
+    const tot = objetivos.length;
+    const done = objetivos.filter(o=>o.completado).length;
+    const pct = tot ? Math.round((done/tot)*100) : 0;
+    return {p, tot, done, pct};
+  }).filter(x=>x.tot>0).sort((a,b)=>{
+    if(b.done !== a.done) return b.done - a.done;
+    return b.pct - a.pct;
+  });
+
+  if(items.length === 0){
+    countEl.textContent = 'Sin proyectos con objetivos definidos';
+    cont.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Todavía no hay proyectos con objetivos añadidos.</div>';
+    if(chartEl) chartEl.innerHTML = '';
+    return;
+  }
+
+  countEl.textContent = items.length + ' proyectos con objetivos';
+  if(chartEl) chartEl.innerHTML = buildRankingChartSVG(items);
+
+  cont.innerHTML = items.map((x,idx)=>`
+    <div class="card estado-${x.p.estado}" style="margin-bottom:8px;border-left-width:3px;" data-id="${x.p.id}">
+      <div class="card-inner">
+        <div class="card-top">
+          <div class="card-title">${idx+1}. ${escapeHtml(x.p.nombre)}</div>
+          <span class="badge badge-${x.p.estado}">${estadoLabel(x.p.estado)}</span>
+        </div>
+        <div class="card-progress-wrap">
+          <div class="card-progress-bar"><div class="card-progress-fill" style="width:${x.pct}%"></div></div>
+          <div class="card-progress-label"><span>${x.done}/${x.tot} objetivos</span><span>${x.pct}%</span></div>
+        </div>
+        <button class="btn btn-ghost btn-sm obj-evolucion-btn" data-id="${x.p.id}" style="margin-top:10px;">📈 Ver objetivos y evolución</button>
+      </div>
+    </div>
+  `).join('');
+
+  cont.querySelectorAll('.card').forEach(el=>{
+    el.addEventListener('click', ()=> openDrawer(el.dataset.id));
+  });
+  cont.querySelectorAll('.obj-evolucion-btn').forEach(el=>{
+    el.addEventListener('click', (ev)=>{
+      ev.stopPropagation();
+      openProjectObjectivesView(el.dataset.id);
+    });
+  });
+}
+
+
+function render(){
+  const sortBy = document.getElementById('sortBy').value;
+
+  let list = proyectosFiltradosActuales();
+
+  const cardSort = (a,b) => {
+    if(sortBy === 'fecha') return (a.fecha||'9999').localeCompare(b.fecha||'9999');
+    if(sortBy === 'nombre') return a.nombre.localeCompare(b.nombre);
+    if(sortBy === 'estado'){ const order = {rosa:0, azul:1, verde:2, gris:3}; return (order[a.estado]??9) - (order[b.estado]??9); }
+    return 0;
+  };
+
+  const container = document.getElementById('gridContainer');
+
+  if(list.length === 0){
+    container.innerHTML = `<div class="grid"><div class="empty-state"><div class="big">No hay proyectos que coincidan</div>Prueba a cambiar los filtros o crea un proyecto nuevo.</div></div>`;
+  } else {
+    const items = list.slice().sort(cardSort);
+    container.innerHTML = `<div class="grid">${items.map(p=>cardHtml(p)).join('')}</div>`;
+    container.querySelectorAll('.card').forEach(el=>{
+      el.addEventListener('click', ()=> openDrawer(el.dataset.id));
+    });
+  }
+
+  // stats (always global, not affected by tab/filter)
+  document.getElementById('statTotal').textContent = proyectos.filter(p=>p.estado!=='gris').length;
+  document.getElementById('statUrgent').textContent = proyectos.filter(p=>{
+    const d = daysUntil(p.fecha); return d !== null && d >= 0 && d <= 30 && p.estado !== 'gris';
+  }).length;
+  document.getElementById('statDocsPend').textContent = proyectos.reduce((acc,p)=> acc + (p.docs||[]).filter(d=>d.estado !== 'entregado').length, 0);
+  document.getElementById('statFinalizados').textContent = proyectos.filter(p=>p.estado==='gris').length;
+  actualizarDashboardObjetivos();
+  renderRankingObjetivos();
+}
+
+function cardHtml(p){
+  const docs = p.docs || [];
+  const docBars = docs.length ? docs.map(d=>`<i class="${d.estado==='entregado'?'done':'pending'}"></i>`).join('') : '';
+  const objetivoText = p.objetivo ? `${escapeHtml(p.objetivo.slice(0,110))}${p.objetivo.length>110?'…':''}` : '<span style="color:var(--muted);font-style:italic;">Objetivo sin completar</span>';
+  const cartelImg = p.cartel ? `<img class="card-cartel" src="${escapeHtml(p.cartel)}" alt="Cartel de ${escapeHtml(p.nombre)}" loading="lazy" onerror="this.style.display='none'">` : '';
+  const objList = p.objetivosLista || [];
+  const objTotal = objList.length;
+  const objDone = objList.filter(o=>o.completado).length;
+  const objPct = objTotal ? Math.round((objDone/objTotal)*100) : 0;
+  const progressHtml = objTotal ? `
+    <div class="card-progress-wrap">
+      <div class="card-progress-bar"><div class="card-progress-fill" style="width:${objPct}%;"></div></div>
+      <div class="card-progress-label"><span>${objDone}/${objTotal} objetivos</span><span>${objPct}%</span></div>
+    </div>` : '';
+  return `
+  <div class="card estado-${p.estado}" data-id="${p.id}">
+    ${cartelImg}
+    <div class="card-inner">
+    <div class="card-top">
+      <div class="card-title">${escapeHtml(p.nombre)}</div>
+      <span class="badge badge-${p.estado}">${estadoLabel(p.estado)}</span>
+    </div>
+    ${(p.formaciones && p.formaciones.length) ? `<div class="colectivo-tag" style="background:var(--azul-tint);color:var(--azul);">🎓 ${p.formaciones.length} formación${p.formaciones.length!==1?'es':''}</div>` : ''}
+    <div class="card-fin">${objetivoText}</div>
+    ${p.colectivo ? `<div class="colectivo-tag">${escapeHtml(p.colectivo.slice(0,70))}${p.colectivo.length>70?'…':''}</div>` : ''}
+    <div class="card-meta">
+      <span style="font-size:11px;color:var(--muted);">${escapeHtml((p.financiador||'').slice(0,44))}${(p.financiador||'').length>44?'…':''}</span>
+      ${countdownBadge(p.fecha)}
+    </div>
+    ${docBars ? `<div class="doc-progress">${docBars}</div>` : ''}
+    ${progressHtml}
+    </div>
+  </div>`;
+}
+
+// Drawer logic
+const overlay = document.getElementById('overlay');
+const drawer = document.getElementById('drawer');
+
+function openDrawer(id){
+  currentId = id || null;
+  const p = id ? proyectos.find(x=>x.id===id) : null;
+
+  document.getElementById('drawerTitle').textContent = p ? 'Editar proyecto' : 'Nuevo proyecto';
+  document.getElementById('f_nombre').value = p ? p.nombre : '';
+  document.getElementById('f_cartel').value = p ? (p.cartel || '') : '';
+  updateCartelPreview();
+  document.getElementById('f_financiador').value = p ? p.financiador : '';
+  document.getElementById('f_objetivo').value = p ? (p.objetivo || '') : '';
+  document.getElementById('f_colectivo').value = p ? (p.colectivo || '') : '';
+  document.getElementById('f_fecha').value = p ? p.fecha : '';
+  document.getElementById('f_area').value = p ? p.area : '';
+  document.getElementById('f_hace').value = p ? p.hace : '';
+  document.getElementById('f_revisa').value = p ? p.revisa : '';
+  document.getElementById('f_observaciones').value = p ? p.observaciones : '';
+  currentEstado = p ? p.estado : 'azul';
+  currentDocs = p ? JSON.parse(JSON.stringify(p.docs||[])) : [];
+  currentFormaciones = p ? JSON.parse(JSON.stringify(p.formaciones||[])) : [];
+  currentObjetivos = p ? JSON.parse(JSON.stringify(p.objetivosLista||[])) : [];
+  updateEstadoPicker();
+  renderDocsList();
+  renderFormacionesList();
+  renderObjetivosList();
+
+  document.getElementById('btnDelete').style.display = p ? 'inline-flex' : 'none';
+
+  overlay.classList.add('open');
+  drawer.classList.add('open');
+}
+
+function closeDrawer(){
+  overlay.classList.remove('open');
+  drawer.classList.remove('open');
+  currentId = null;
+}
+
+// --- Panel "Objetivos y evolución" por proyecto (vista de solo lectura) ---
+function openProjectObjectivesView(id){
+  const p = proyectos.find(x=>x.id===id);
+  const dash = document.getElementById('objProjectDash');
+  if(!p || !dash) return;
+  document.getElementById('projDashTitle').textContent = 'Objetivos y evolución — ' + p.nombre;
+  renderProjectObjectivesBody(p);
+  overlay.classList.add('open');
+  dash.classList.add('open');
+}
+
+function closeProjectObjectivesView(){
+  const dash = document.getElementById('objProjectDash');
+  if(dash) dash.classList.remove('open');
+}
+
+function renderProjectObjectivesBody(p){
+  const body = document.getElementById('projDashBody');
+  if(!body) return;
+  const objetivos = p.objetivosLista || [];
+  if(objetivos.length === 0){
+    body.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Este proyecto no tiene objetivos definidos.</div>';
+    return;
+  }
+  body.innerHTML = objetivos.map(o=>{
+    const target = extraerMetaObjetivo(o.texto);
+    const tieneSerie = Array.isArray(o.series) && o.series.length > 0;
+    let metaHtml = '';
+    let chartHtml = '';
+    if(tieneSerie){
+      const totalSeries = o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
+      const pct = calcularPctObjetivo(totalSeries, target);
+      metaHtml = target ? `Total acumulado: ${totalSeries} de ${target} (${pct}%)` : `Total acumulado: ${totalSeries}`;
+      chartHtml = `<div class="projobj-chart-wrap">${buildEvolucionChartSVG(o.series, target, {width:660, height:190})}</div>`;
+    } else {
+      metaHtml = target ? `Meta: ${target}` : '';
+      chartHtml = `<div class="projobj-empty">Sin datos mensuales registrados todavía. Añádelos desde "Cuadro mensual objetivos".</div>`;
+    }
+    return `
+      <div class="projobj-card">
+        <div class="projobj-top">
+          <div class="projobj-badge ${o.completado?'checked':''}">${o.completado?'✓':''}</div>
+          <div class="projobj-texto ${o.completado?'done':''}">${escapeHtml(o.texto)}</div>
+        </div>
+        ${metaHtml ? `<div class="projobj-meta">${escapeHtml(metaHtml)}</div>` : ''}
+        ${chartHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+document.getElementById('closeProjDash').addEventListener('click', ()=>{
+  closeProjectObjectivesView();
+  overlay.classList.remove('open');
+});
+document.getElementById('projDashCloseBtn').addEventListener('click', ()=>{
+  closeProjectObjectivesView();
+  overlay.classList.remove('open');
+});
+
+function updateCartelPreview(){
+  const url = document.getElementById('f_cartel').value.trim();
+  const img = document.getElementById('cartelPreview');
+  if(url){
+    img.src = url;
+    img.style.display = 'block';
+    img.onerror = () => { img.style.display = 'none'; };
+  } else {
+    img.style.display = 'none';
+  }
+}
+document.getElementById('f_cartel').addEventListener('input', updateCartelPreview);
+
+document.getElementById('btnNew').addEventListener('click', ()=> openDrawer(null));
+document.getElementById('closeDrawer').addEventListener('click', closeDrawer);
+document.getElementById('btnCancel').addEventListener('click', closeDrawer);
+overlay.addEventListener('click', ()=>{ closeDrawer(); closeObjectivesDashboard(); closeProjectObjectivesView(); });
+
+function updateEstadoPicker(){
+  document.querySelectorAll('.estado-opt').forEach(el=>{
+    el.classList.remove('sel-verde','sel-azul','sel-rosa','sel-gris');
+    if(el.dataset.v === currentEstado) el.classList.add('sel-'+currentEstado);
+  });
+}
+document.querySelectorAll('.estado-opt').forEach(el=>{
+  el.addEventListener('click', ()=>{ currentEstado = el.dataset.v; updateEstadoPicker(); });
+});
+
+function looksLikeImage(url){
+  return /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(url||'');
+}
+
+function renderDocsList(){
+  const wrap = document.getElementById('docsList');
+  if(currentDocs.length === 0){
+    wrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Sin documentos registrados todavía.</div>`;
+    return;
+  }
+  wrap.innerHTML = currentDocs.map((d,i)=>{
+    const showPreview = d.tipo === 'Cartelería' && d.link && looksLikeImage(d.link);
+    return `
+    <div class="doc-item">
+      <div class="doc-item-top">
+        <select data-i="${i}" class="doc-tipo-sel">
+          ${["Convocatoria","Justificación","Cartelería","Resumen (2 hojas)","Boletín papel","Boletín digital","Foto/vídeo con cartel","Otro"].map(t=>`<option ${t===d.tipo?'selected':''}>${t}</option>`).join('')}
+        </select>
+        <button class="doc-remove" data-i="${i}" title="Eliminar">✕</button>
+      </div>
+      <div class="doc-item-row">
+        <button class="doc-status st-${d.estado}" data-i="${i}">${d.estado === 'pendiente' ? 'Pendiente' : d.estado === 'revision' ? 'En revisión' : 'Entregado'}</button>
+        <input type="text" class="doc-nota" data-i="${i}" placeholder="Trimestre / fecha…" value="${escapeHtml(d.nota||'')}">
+      </div>
+      <div class="doc-item-row" style="margin-top:6px;">
+        <input type="text" class="doc-link" data-i="${i}" placeholder="${d.tipo==='Cartelería' ? 'Enlace a la imagen del cartel…' : 'Enlace (Mailchimp, SharePoint…)'}" value="${escapeHtml(d.link||'')}">
+      </div>
+      ${d.tipo==='Cartelería' ? `<img class="doc-preview ${showPreview?'show':''}" data-i="${i}" src="${escapeHtml(d.link||'')}" alt="Cartelería" onerror="this.classList.remove('show')">` : ''}
+    </div>
+  `;}).join('');
+
+  wrap.querySelectorAll('.doc-tipo-sel').forEach(el=>{
+    el.addEventListener('change', e=>{ currentDocs[el.dataset.i].tipo = el.value; renderDocsList(); });
+  });
+  wrap.querySelectorAll('.doc-remove').forEach(el=>{
+    el.addEventListener('click', ()=>{ currentDocs.splice(el.dataset.i,1); renderDocsList(); });
+  });
+  wrap.querySelectorAll('.doc-status').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const order = ['pendiente','revision','entregado'];
+      const i = el.dataset.i;
+      const cur = currentDocs[i].estado;
+      currentDocs[i].estado = order[(order.indexOf(cur)+1) % order.length];
+      renderDocsList();
+    });
+  });
+  wrap.querySelectorAll('.doc-nota').forEach(el=>{
+    el.addEventListener('input', ()=>{ currentDocs[el.dataset.i].nota = el.value; });
+  });
+  wrap.querySelectorAll('.doc-link').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      currentDocs[el.dataset.i].link = el.value;
+      if(currentDocs[el.dataset.i].tipo === 'Cartelería') renderDocsList();
+    });
+  });
+}
+
+document.getElementById('btnAddDoc').addEventListener('click', ()=>{
+  const tipo = document.getElementById('newDocTipo').value;
+  currentDocs.push({tipo, estado:'pendiente', nota:'', link:''});
+  renderDocsList();
+});
+
+function nuevaFormacion(){
+  return { nombre:'', fechaInicio:'', lugar:'', horario:'', horas:'', practicas:'Sin prácticas', enlace:'' };
+}
+
+function renderFormacionesList(){
+  const wrap = document.getElementById('formacionesList');
+  if(!currentFormaciones || currentFormaciones.length === 0){
+    wrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Este proyecto no tiene formación asociada todavía.</div>`;
+    return;
+  }
+  wrap.innerHTML = currentFormaciones.map((f,i)=>`
+    <div class="form-item">
+      <div class="form-item-head">
+        <span>Curso ${i+1}</span>
+        <button class="doc-remove" data-i="${i}" title="Eliminar">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="full">
+          <label>Nombre del curso</label>
+          <input type="text" data-i="${i}" data-field="nombre" value="${escapeHtml(f.nombre)}" placeholder="Ej. Competencia Digital Básica">
+        </div>
+        <div>
+          <label>Fecha de inicio</label>
+          <input type="date" data-i="${i}" data-field="fechaInicio" value="${escapeHtml(f.fechaInicio)}">
+        </div>
+        <div>
+          <label>Número de horas</label>
+          <input type="text" data-i="${i}" data-field="horas" value="${escapeHtml(f.horas)}" placeholder="Ej. 60 horas">
+        </div>
+        <div>
+          <label>Lugar de impartición</label>
+          <input type="text" data-i="${i}" data-field="lugar" value="${escapeHtml(f.lugar)}" placeholder="Ej. Sede Icod de los Vinos">
+        </div>
+        <div>
+          <label>Horario</label>
+          <input type="text" data-i="${i}" data-field="horario" value="${escapeHtml(f.horario)}" placeholder="Ej. L-V 9:00-13:00">
+        </div>
+        <div class="full">
+          <label>Prácticas</label>
+          <select data-i="${i}" data-field="practicas">
+            ${["Con prácticas","Con posibilidad de prácticas","Sin prácticas"].map(op=>`<option ${op===f.practicas?'selected':''}>${op}</option>`).join('')}
+          </select>
+        </div>
+        <div class="full">
+          <label>Enlace en la web de AFEDES</label>
+          <input type="url" data-i="${i}" data-field="enlace" value="${escapeHtml(f.enlace)}" placeholder="https://www.afedes.org/…">
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  wrap.querySelectorAll('.doc-remove').forEach(el=>{
+    el.addEventListener('click', ()=>{ currentFormaciones.splice(el.dataset.i,1); renderFormacionesList(); });
+  });
+  wrap.querySelectorAll('input, select').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      currentFormaciones[el.dataset.i][el.dataset.field] = el.value;
+    });
+  });
+}
+
+document.getElementById('btnAddFormacion').addEventListener('click', ()=>{
+  currentFormaciones.push(nuevaFormacion());
+  renderFormacionesList();
+});
+
+function objUid(){ return 'o' + Date.now() + Math.random().toString(36).slice(2,6); }
+
+// Extrae la meta numérica de un objetivo a partir de su texto.
+// Si el texto tiene formato "Objetivo N: 60 participantes", evita coger el "N"
+// (el número del objetivo) y coge el primer número que aparece DESPUÉS de los
+// dos puntos, que es la meta real.
+function extraerMetaObjetivo(texto){
+  if(!texto) return null;
+  const idx = texto.indexOf(':');
+  const texto2 = idx !== -1 ? texto.slice(idx+1) : texto;
+  const m = texto2.match(/(\d+)/);
+  return m ? parseInt(m[1],10) : null;
+}
+
+// Calcula el porcentaje de cumplimiento (acumulado/meta), redondeado al entero más próximo.
+function calcularPctObjetivo(acumulado, meta){
+  if(!meta) return null;
+  return Math.round((acumulado/meta)*100);
+}
+
+function formatMesLabel(mes){
+  if(!mes) return '';
+  const partes = mes.split('-');
+  const y = partes[0], m = partes[1];
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const idx = parseInt(m,10)-1;
+  return (meses[idx]||m) + ' ' + (y||'').slice(2);
+}
+
+// Gráfica de barras del acumulado mes a mes de un objetivo, con línea de meta.
+// series: [{mes:'YYYY-MM', valor:n}], target: número o null.
+function buildEvolucionChartSVG(series, target, opts={}){
+  const width = opts.width || 560;
+  const height = opts.height || 190;
+  const padL = 30, padR = 14, padT = 22, padB = 30;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  const ordered = (series||[]).filter(s=>s && s.mes).slice().sort((a,b)=> (a.mes||'').localeCompare(b.mes||''));
+  if(ordered.length === 0){
+    return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" xmlns="http://www.w3.org/2000/svg"><text x="${width/2}" y="${height/2}" text-anchor="middle" font-size="12" fill="#9A9186" font-family="Manrope, sans-serif">Todavía no hay datos mensuales para graficar</text></svg>`;
+  }
+
+  let acc = 0;
+  const cumulative = ordered.map(s=>{ acc += (Number(s.valor)||0); return acc; });
+  const maxVal = Math.max(target||0, ...cumulative, 1);
+  const scale = plotH / (maxVal * 1.15);
+
+  const barGap = 10;
+  const barW = Math.max(8, Math.min(46, (plotW - barGap*(ordered.length-1)) / ordered.length));
+
+  let bars = '';
+  cumulative.forEach((v,i)=>{
+    const x = padL + i*(barW+barGap);
+    const h = Math.max(2, v*scale);
+    const y = padT + plotH - h;
+    const alcanzado = target ? v >= target : false;
+    const color = alcanzado ? '#4C8F63' : '#EE7B2B';
+    bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${color}"></rect>`;
+    bars += `<text x="${(x+barW/2).toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#2B2620" font-family="Manrope, sans-serif">${v}</text>`;
+    bars += `<text x="${(x+barW/2).toFixed(1)}" y="${(padT+plotH+14).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#9A9186" font-family="Manrope, sans-serif">${escapeHtml(formatMesLabel(ordered[i].mes))}</text>`;
+  });
+
+  let targetLine = '';
+  if(target){
+    const ty = padT + plotH - Math.max(0, Math.min(plotH, target*scale));
+    targetLine = `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${(padL+plotW).toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#C1462B" stroke-width="1.5" stroke-dasharray="4 3"></line>
+      <text x="${(padL+plotW).toFixed(1)}" y="${(ty-4).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="#C1462B" font-family="Manrope, sans-serif">Meta: ${target}</text>`;
+  }
+
+  const baseline = `<line x1="${padL}" y1="${(padT+plotH).toFixed(1)}" x2="${(padL+plotW).toFixed(1)}" y2="${(padT+plotH).toFixed(1)}" stroke="#C9BCA3" stroke-width="1"></line>`;
+
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" xmlns="http://www.w3.org/2000/svg">${baseline}${bars}${targetLine}</svg>`;
+}
+
+// Gráfica horizontal del ranking de proyectos por % de objetivos completados.
+function buildRankingChartSVG(items){
+  const rowH = 24, gap = 8;
+  const labelW = 180, barMaxW = 220;
+  const width = labelW + barMaxW + 55;
+  const height = items.length*(rowH+gap) + gap;
+  let rows = '';
+  items.forEach((x,i)=>{
+    const y = gap + i*(rowH+gap);
+    const barW = Math.max(2, Math.round((x.pct/100)*barMaxW));
+    const color = x.pct >= 80 ? '#4C8F63' : x.pct >= 50 ? '#EE7B2B' : '#C1462B';
+    const nombreCorto = x.p.nombre.length > 24 ? x.p.nombre.slice(0,23)+'…' : x.p.nombre;
+    rows += `<text x="0" y="${(y+rowH*0.65).toFixed(1)}" font-size="11" fill="#6B6258" font-family="Manrope, sans-serif">${escapeHtml(nombreCorto)}</text>
+      <rect x="${labelW}" y="${y}" width="${barMaxW}" height="${rowH-6}" rx="6" fill="#DDD1BD"></rect>
+      <rect x="${labelW}" y="${y}" width="${barW}" height="${rowH-6}" rx="6" fill="${color}"></rect>
+      <text x="${(labelW+barMaxW+8).toFixed(1)}" y="${(y+rowH*0.65).toFixed(1)}" font-size="11" font-weight="800" fill="#2B2620" font-family="Manrope, sans-serif">${x.pct}%</text>`;
+  });
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" xmlns="http://www.w3.org/2000/svg">${rows}</svg>`;
+}
+
+function renderObjetivosList(){
+  const wrap = document.getElementById('objetivosList');
+
+  // Actualizar automáticamente el estado completado según la serie mensual y la meta numérica del texto
+  currentObjetivos.forEach(o=>{
+    if(Array.isArray(o.series)){
+      const totalSeries = o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
+      const target = extraerMetaObjetivo(o.texto);
+      if(target && totalSeries >= target){
+        o.completado = true;
+      }
+    }
+  });
+
+  const total = currentObjetivos.length;
+  const done = currentObjetivos.filter(o=>o.completado).length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+
+  document.getElementById('objPct').textContent = pct + '%';
+  document.getElementById('objCnt').textContent = `${done} de ${total} completados`;
+  document.getElementById('objProgressFill').style.width = pct + '%';
+
+  if(total === 0){
+    wrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px 12px;">Todavía no hay objetivos añadidos para este proyecto.</div>`;
+    return;
+  }
+
+  wrap.innerHTML = currentObjetivos.map((o,i)=>{
+    let meta = '';
+    if(Array.isArray(o.series) && o.series.length){
+      const totalSeries = o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
+      const target = extraerMetaObjetivo(o.texto);
+      const pctSerie = calcularPctObjetivo(totalSeries, target);
+      meta = target ? `Total acumulado: ${totalSeries} de ${target} (${pctSerie}%)` : `Total acumulado: ${totalSeries}`;
+    }
+    const metaHtml = meta ? `<div class="obj-meta" style="font-size:12px;color:var(--muted);margin-top:2px;">${meta}</div>` : '';
+    return `
+    <div class="obj-item">
+      <div class="obj-checkbox ${o.completado?'checked':''}" data-i="${i}">${o.completado?'✓':''}</div>
+      <div class="obj-text ${o.completado?'done':''}">${escapeHtml(o.texto)}</div>
+      ${metaHtml}
+      <button class="obj-remove" data-i="${i}" title="Eliminar">✕</button>
+    </div>
+  `;
+  }).join('');
+
+  wrap.querySelectorAll('.obj-checkbox').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      currentObjetivos[el.dataset.i].completado = !currentObjetivos[el.dataset.i].completado;
+      renderObjetivosList();
+    });
+  });
+  wrap.querySelectorAll('.obj-remove').forEach(el=>{
+    el.addEventListener('click', ()=>{ currentObjetivos.splice(el.dataset.i,1); renderObjetivosList(); });
+  });
+}
+
+
+function addObjetivoFromInput(){
+  const input = document.getElementById('newObjTexto');
+  const texto = input.value.trim();
+  if(!texto) return;
+  currentObjetivos.push({ id: objUid(), texto, completado:false });
+  input.value = '';
+  renderObjetivosList();
+}
+document.getElementById('btnAddObjetivo').addEventListener('click', addObjetivoFromInput);
+document.getElementById('newObjTexto').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter'){ e.preventDefault(); addObjetivoFromInput(); }
+});
+
+document.getElementById('btnSave').addEventListener('click', async ()=>{
+  const nombre = document.getElementById('f_nombre').value.trim();
+  if(!nombre){ showToast('Ponle un nombre al proyecto'); return; }
+
+  const data = {
+    nombre,
+    cartel: document.getElementById('f_cartel').value.trim(),
+    financiador: document.getElementById('f_financiador').value.trim(),
+    objetivo: document.getElementById('f_objetivo').value.trim(),
+    colectivo: document.getElementById('f_colectivo').value.trim(),
+    fecha: document.getElementById('f_fecha').value,
+    area: document.getElementById('f_area').value.trim(),
+    hace: document.getElementById('f_hace').value.trim(),
+    revisa: document.getElementById('f_revisa').value.trim(),
+    estado: currentEstado,
+    observaciones: document.getElementById('f_observaciones').value.trim(),
+    docs: currentDocs,
+    formaciones: currentFormaciones,
+    objetivosLista: currentObjetivos,
+  };
+
+  try{
+    if(currentId){
+      const idx = proyectos.findIndex(p=>p.id===currentId);
+      const actualizado = {...proyectos[idx], ...data};
+      await graphActualizarProyecto(actualizado);
+      proyectos[idx] = actualizado;
+      showToast('Proyecto actualizado');
+    } else {
+      const creado = await graphCrearProyecto(data);
+      proyectos.push(creado);
+      showToast('Proyecto creado');
+    }
+    renderTabs();
+    closeDrawer();
+    render();
+  }catch(e){
+    console.error(e);
+    showToast('Error al guardar en SharePoint: ' + (e && e.message ? e.message : e));
+  }
+});
+
+document.getElementById('btnDelete').addEventListener('click', async ()=>{
+  if(!currentId) return;
+  if(!confirm('¿Eliminar este proyecto? Esta acción no se puede deshacer y lo verán todos los que usen el panel.')) return;
+  const proyecto = proyectos.find(p=>p.id===currentId);
+  try{
+    if(proyecto) await graphEliminarProyecto(proyecto);
+    proyectos = proyectos.filter(p=>p.id !== currentId);
+    showToast('Proyecto eliminado');
+    closeDrawer();
+    renderTabs();
+    render();
+  }catch(e){
+    console.error(e);
+    showToast('Error al eliminar en SharePoint: ' + (e && e.message ? e.message : e));
+  }
+});
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 2200);
+}
+
+document.getElementById('searchInput').addEventListener('input', render);
+document.getElementById('filterEstado').addEventListener('change', render);
+document.getElementById('sortBy').addEventListener('change', render);
+
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  const headers = ['Proyecto','Financiador','Objetivo','Colectivo','Fecha fin','Área','Hace','Revisa','Estado','Observaciones','Documentos pendientes'];
+  const rows = proyectos.map(p=>[
+    p.nombre, p.financiador, p.objetivo, p.colectivo, p.fecha, p.area, p.hace, p.revisa, estadoLabel(p.estado), p.observaciones,
+    (p.docs||[]).filter(d=>d.estado!=='entregado').map(d=>d.tipo).join(' | ')
+  ]);
+  const csv = [headers, ...rows].map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'proyectos_afedes.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('btnExportJson').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(proyectos, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'copia-proyectos-afedes.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Copia de seguridad descargada');
+});
+
+document.getElementById('btnImportJson').addEventListener('click', ()=>{
+  document.getElementById('fileImportJson').click();
+});
+
+document.getElementById('fileImportJson').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if(!Array.isArray(parsed)) throw new Error('Formato inválido');
+    if(!confirm(`Esto va a BORRAR los ${proyectos.length} proyectos que hay ahora en la lista compartida de SharePoint (los verá todo el equipo) y los va a sustituir por los ${parsed.length} de la copia. Esta acción no se puede deshacer. ¿Continuar?`)) return;
+    showToast('Reemplazando la lista compartida, un momento…');
+    const limpios = parsed.map(p => { const {id, _spId, _etag, ...resto} = p; return resto; });
+    proyectos = await graphReemplazarTodo(limpios);
+    renderTabs();
+    render();
+    showToast('Copia cargada correctamente en la lista compartida');
+  }catch(err){
+    console.error(err);
+    showToast('No se pudo cargar la copia: ' + (err && err.message ? err.message : err));
+  }
+  e.target.value = '';
+});
+
+
+
+// --- Cuadro mensual de objetivos ---
+let dashProjectId = null;
+let dashObjectiveIndex = null;
+let dashSeries = [];
+
+function openObjectivesDashboard(){
+  dashProjectId = null;
+  dashObjectiveIndex = null;
+  dashSeries = [];
+  const dash = document.getElementById('objDashboard');
+  if(!dash) return;
+  populateDashboardProjects();
+  const objSel = document.getElementById('dashObjectiveSelect');
+  if(objSel) objSel.innerHTML = '<option value="">Selecciona un proyecto…</option>';
+  const summaryEl = document.getElementById('dashSummary');
+  if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo para ver la evolución mensual.';
+  const tableEl = document.getElementById('dashSeriesTable');
+  if(tableEl) tableEl.innerHTML = '';
+  const chartEl = document.getElementById('dashChart');
+  if(chartEl) chartEl.innerHTML = '';
+  overlay.classList.add('open');
+  dash.classList.add('open');
+}
+
+function closeObjectivesDashboard(){
+  const dash = document.getElementById('objDashboard');
+  if(dash) dash.classList.remove('open');
+}
+
+function populateDashboardProjects(){
+  const sel = document.getElementById('dashProjectSelect');
+  if(!sel) return;
+  const projectsWithObjectives = proyectos.filter(p => (p.objetivosLista||[]).length > 0);
+  sel.innerHTML = '<option value="">Selecciona un proyecto…</option>' + projectsWithObjectives.map(p => `<option value="${p.id}">${escapeHtml(p.nombre)}</option>`).join('');
+}
+
+function onDashProjectChange(){
+  const sel = document.getElementById('dashProjectSelect');
+  dashProjectId = sel.value || null;
+  const objSel = document.getElementById('dashObjectiveSelect');
+  const summaryEl = document.getElementById('dashSummary');
+  const tableEl = document.getElementById('dashSeriesTable');
+  if(!dashProjectId){
+    if(objSel) objSel.innerHTML = '<option value="">Selecciona un proyecto…</option>';
+    if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo para ver la evolución mensual.';
+    if(tableEl) tableEl.innerHTML = '';
+    const chartEl = document.getElementById('dashChart');
+    if(chartEl) chartEl.innerHTML = '';
+    return;
+  }
+  const p = proyectos.find(x=>x.id===dashProjectId);
+  const objetivos = p ? (p.objetivosLista||[]) : [];
+  if(!objSel) return;
+  if(objetivos.length === 0){
+    objSel.innerHTML = '<option value="">Este proyecto no tiene objetivos definidos.</option>';
+    if(summaryEl) summaryEl.textContent = 'Este proyecto no tiene objetivos para seguimiento mensual.';
+    if(tableEl) tableEl.innerHTML = '';
+    return;
+  }
+  objSel.innerHTML = '<option value="">Selecciona un objetivo…</option>' + objetivos.map((o,i)=>`<option value="${i}">${escapeHtml(o.texto.slice(0,80))}${o.texto.length>80?'…':''}</option>`).join('');
+  if(summaryEl) summaryEl.textContent = 'Selecciona el objetivo que quieres seguir mensualmente.';
+  if(tableEl) tableEl.innerHTML = '';
+}
+
+function onDashObjectiveChange(){
+  const sel = document.getElementById('dashObjectiveSelect');
+  const val = sel.value;
+  dashObjectiveIndex = val === '' ? null : parseInt(val, 10);
+  loadDashObjective();
+}
+
+function dashCurrentTarget(){
+  if(dashProjectId === null || dashObjectiveIndex === null) return null;
+  const p = proyectos.find(x=>x.id===dashProjectId);
+  const obj = p ? (p.objetivosLista||[])[dashObjectiveIndex] : null;
+  return obj ? extraerMetaObjetivo(obj.texto) : null;
+}
+
+function renderDashChart(){
+  const chartEl = document.getElementById('dashChart');
+  if(!chartEl) return;
+  if(dashProjectId === null || dashObjectiveIndex === null){
+    chartEl.innerHTML = '';
+    return;
+  }
+  chartEl.innerHTML = buildEvolucionChartSVG(dashSeries, dashCurrentTarget(), {width:640, height:200});
+}
+
+function loadDashObjective(){
+  const summaryEl = document.getElementById('dashSummary');
+  const tableEl = document.getElementById('dashSeriesTable');
+  if(dashProjectId === null || dashObjectiveIndex === null){
+    if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo para ver la evolución mensual.';
+    if(tableEl) tableEl.innerHTML = '';
+    renderDashChart();
+    return;
+  }
+  const p = proyectos.find(x=>x.id===dashProjectId);
+  if(!p){
+    if(summaryEl) summaryEl.textContent = 'No se encontró el proyecto seleccionado.';
+    if(tableEl) tableEl.innerHTML = '';
+    renderDashChart();
+    return;
+  }
+  const obj = (p.objetivosLista||[])[dashObjectiveIndex];
+  if(!obj){
+    if(summaryEl) summaryEl.textContent = 'No se encontró el objetivo seleccionado.';
+    if(tableEl) tableEl.innerHTML = '';
+    renderDashChart();
+    return;
+  }
+  dashSeries = Array.isArray(obj.series) ? JSON.parse(JSON.stringify(obj.series)) : [];
+  const target = extraerMetaObjetivo(obj.texto);
+  const total = dashSeries.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
+  const pct = calcularPctObjetivo(total, target);
+  if(summaryEl) summaryEl.textContent = target ? `Total acumulado: ${total} de ${target} (${pct}%)` : `Total acumulado: ${total}`;
+  renderDashSeriesTable();
+  renderDashChart();
+}
+
+function renderDashSeriesTable(){
+  const tableEl = document.getElementById('dashSeriesTable');
+  if(!tableEl) return;
+  if(!dashSeries.length){
+    tableEl.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Todavía no hay datos mensuales. Añade meses y valores.</div>';
+    return;
+  }
+  tableEl.innerHTML = dashSeries.map((s,i)=>`
+    <div class="row-2" style="align-items:flex-end;margin-bottom:8px;">
+      <div class="field">
+        <label>Mes</label>
+        <input type="month" data-i="${i}" data-field="mes" value="${escapeHtml(s.mes||'')}">
+      </div>
+      <div class="field">
+        <label>Valor</label>
+        <input type="number" min="0" step="1" data-i="${i}" data-field="valor" value="${escapeHtml(String(s.valor||''))}">
+      </div>
+    </div>
+  `).join('');
+  tableEl.querySelectorAll('input').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      const i = parseInt(el.dataset.i,10);
+      const field = el.dataset.field;
+      dashSeries[i][field] = el.value;
+      if(field === 'valor'){
+        const p = proyectos.find(x=>x.id===dashProjectId);
+        const obj = p ? (p.objetivosLista||[])[dashObjectiveIndex] : null;
+        const target = obj ? extraerMetaObjetivo(obj.texto) : null;
+        const total = dashSeries.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
+        const pct = calcularPctObjetivo(total, target);
+        const summaryEl = document.getElementById('dashSummary');
+        if(summaryEl) summaryEl.textContent = target ? `Total acumulado: ${total} de ${target} (${pct}%)` : `Total acumulado: ${total}`;
+      }
+      renderDashChart();
+    });
+  });
+}
+
+document.getElementById('dashAddMonth').addEventListener('click', ()=>{
+  if(dashProjectId === null || dashObjectiveIndex === null){
+    showToast('Selecciona primero proyecto y objetivo');
+    return;
+  }
+  const today = new Date();
+  const ym = today.toISOString().slice(0,7);
+  dashSeries.push({mes: ym, valor: 0});
+  renderDashSeriesTable();
+  renderDashChart();
+});
+
+document.getElementById('dashSave').addEventListener('click', async ()=>{
+  if(dashProjectId === null || dashObjectiveIndex === null){
+    showToast('Selecciona proyecto y objetivo');
+    return;
+  }
+  const pIdx = proyectos.findIndex(x=>x.id===dashProjectId);
+  if(pIdx === -1){ showToast('No se encontró el proyecto seleccionado'); return; }
+  const objetivos = proyectos[pIdx].objetivosLista || [];
+  if(!objetivos[dashObjectiveIndex]){ showToast('No se encontró el objetivo seleccionado'); return; }
+  const objetivosAnteriores = objetivos[dashObjectiveIndex].series;
+  objetivos[dashObjectiveIndex].series = dashSeries.map(s=>({mes:s.mes, valor:Number(s.valor)||0}));
+  try{
+    await graphActualizarProyecto(proyectos[pIdx]);
+    showToast('Evolución mensual guardada');
+  }catch(e){
+    console.error(e);
+    objetivos[dashObjectiveIndex].series = objetivosAnteriores;
+    showToast('Error al guardar evolución: ' + (e && e.message ? e.message : e));
+  }
+});
+
+document.getElementById('dashClose').addEventListener('click', ()=>{
+  closeObjectivesDashboard();
+  overlay.classList.remove('open');
+});
+
+document.getElementById('closeObjDashboard').addEventListener('click', ()=>{
+  closeObjectivesDashboard();
+  overlay.classList.remove('open');
+});
+
+document.getElementById('btnObjectivesDashboard').addEventListener('click', ()=>{
+  openObjectivesDashboard();
+});
+
+document.getElementById('dashProjectSelect').addEventListener('change', onDashProjectChange);
+
+document.getElementById('dashObjectiveSelect').addEventListener('change', onDashObjectiveChange);
+
+inicializarAutenticacion();
+</script>
+</body>
+</html>
