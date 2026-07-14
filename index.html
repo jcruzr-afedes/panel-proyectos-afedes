@@ -1595,6 +1595,7 @@ function renderObjetivosList(){
   const wrap = document.getElementById('objetivosList');
 
   // Actualizar automáticamente el estado completado según la serie mensual y la meta numérica del texto
+  // (el único origen de estos datos es la página "Cuadro mensual objetivos"; aquí no se puede marcar a mano)
   currentObjetivos.forEach(o=>{
     if(Array.isArray(o.series)){
       const totalSeries = o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
@@ -1619,30 +1620,32 @@ function renderObjetivosList(){
   }
 
   wrap.innerHTML = currentObjetivos.map((o,i)=>{
-    let meta = '';
-    if(Array.isArray(o.series) && o.series.length){
+    const target = extraerMetaObjetivo(o.texto);
+    const tieneSerie = Array.isArray(o.series) && o.series.length > 0;
+    let metaHtml = '';
+    let chartHtml = '';
+    if(tieneSerie){
       const totalSeries = o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
-      const target = extraerMetaObjetivo(o.texto);
       const pctSerie = calcularPctObjetivo(totalSeries, target);
-      meta = target ? `Total acumulado: ${totalSeries} de ${target} (${pctSerie}%)` : `Total acumulado: ${totalSeries}`;
+      const meta = target ? `Total acumulado: ${totalSeries} de ${target} (${pctSerie}%)` : `Total acumulado: ${totalSeries}`;
+      metaHtml = `<div class="projobj-meta">${escapeHtml(meta)}</div>`;
+      chartHtml = `<div class="projobj-chart-wrap">${buildEvolucionChartSVG(o.series, target, {width:600, height:170})}</div>`;
+    } else {
+      metaHtml = `<div class="projobj-meta" style="font-style:italic;">Añade su evolución mensual desde "Cuadro mensual objetivos".</div>`;
     }
-    const metaHtml = meta ? `<div class="obj-meta" style="font-size:12px;color:var(--muted);margin-top:2px;">${meta}</div>` : '';
     return `
-    <div class="obj-item">
-      <div class="obj-checkbox ${o.completado?'checked':''}" data-i="${i}">${o.completado?'✓':''}</div>
-      <div class="obj-text ${o.completado?'done':''}">${escapeHtml(o.texto)}</div>
+    <div class="projobj-card" style="margin-bottom:10px;padding:12px 14px;">
+      <div class="projobj-top">
+        <div class="projobj-badge ${o.completado?'checked':''}" title="${o.completado?'Objetivo completado':'Objetivo en curso'}">${o.completado?'✓':''}</div>
+        <div class="projobj-texto ${o.completado?'done':''}" style="flex:1;">${escapeHtml(o.texto)}</div>
+        <button class="obj-remove" data-i="${i}" title="Eliminar">✕</button>
+      </div>
       ${metaHtml}
-      <button class="obj-remove" data-i="${i}" title="Eliminar">✕</button>
+      ${chartHtml}
     </div>
   `;
   }).join('');
 
-  wrap.querySelectorAll('.obj-checkbox').forEach(el=>{
-    el.addEventListener('click', ()=>{
-      currentObjetivos[el.dataset.i].completado = !currentObjetivos[el.dataset.i].completado;
-      renderObjetivosList();
-    });
-  });
   wrap.querySelectorAll('.obj-remove').forEach(el=>{
     el.addEventListener('click', ()=>{ currentObjetivos.splice(el.dataset.i,1); renderObjetivosList(); });
   });
