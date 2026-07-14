@@ -1000,9 +1000,44 @@ function migrarObjetivosDesdeSeed(){
   return cambios;
 }
 
+// El estado "completado" de un objetivo se deriva SIEMPRE de sus datos reales
+// (acumulado mensual vs. meta numérica del texto). Si el objetivo no tiene una
+// meta numérica reconocible, no se puede calcular de forma automática y se deja
+// tal cual esté guardado (no hay otra forma de fijarlo, ya que no se puede marcar a mano).
+function calcularCompletadoObjetivo(o){
+  const target = extraerMetaObjetivo(o.texto);
+  if(!target) return !!o.completado;
+  const total = Array.isArray(o.series) ? o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0) : 0;
+  return total >= target;
+}
+
+// Recalcula el estado completado de TODOS los objetivos de TODOS los proyectos
+// (no solo el que se tenga abierto), y corrige en SharePoint cualquier proyecto
+// cuyo estado guardado no coincida con lo que dicen sus datos reales. Así el
+// ranking y las estadísticas de la pantalla principal están siempre al día,
+// sin depender de que alguien abra cada ficha una a una.
+async function recalcularYCorregirCompletados(){
+  for(const p of proyectos){
+    if(!Array.isArray(p.objetivosLista) || p.objetivosLista.length === 0) continue;
+    let cambios = false;
+    p.objetivosLista.forEach(o=>{
+      const valorCorrecto = calcularCompletadoObjetivo(o);
+      if(!!o.completado !== valorCorrecto){
+        o.completado = valorCorrecto;
+        cambios = true;
+      }
+    });
+    if(cambios){
+      try{ await graphActualizarProyecto(p); }
+      catch(e){ console.error('No se pudo corregir el estado de objetivos de "' + p.nombre + '":', e); }
+    }
+  }
+}
+
 async function loadData(){
   try{
     proyectos = await graphObtenerTodosLosProyectos();
+    await recalcularYCorregirCompletados();
   }catch(e){
     console.error(e);
     showToast('Error al conectar con la lista de SharePoint: ' + (e && e.message ? e.message : e));
@@ -1594,16 +1629,10 @@ function buildRankingChartSVG(items){
 function renderObjetivosList(){
   const wrap = document.getElementById('objetivosList');
 
-  // Actualizar automáticamente el estado completado según la serie mensual y la meta numérica del texto
-  // (el único origen de estos datos es la página "Cuadro mensual objetivos"; aquí no se puede marcar a mano)
+  // El estado completado se deriva siempre de los datos reales (ver calcularCompletadoObjetivo);
+  // aquí no se puede marcar ni desmarcar a mano.
   currentObjetivos.forEach(o=>{
-    if(Array.isArray(o.series)){
-      const totalSeries = o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
-      const target = extraerMetaObjetivo(o.texto);
-      if(target && totalSeries >= target){
-        o.completado = true;
-      }
-    }
+    o.completado = calcularCompletadoObjetivo(o);
   });
 
   const total = currentObjetivos.length;
@@ -1967,13 +1996,18 @@ document.getElementById('dashSave').addEventListener('click', async ()=>{
   const objetivos = proyectos[pIdx].objetivosLista || [];
   if(!objetivos[dashObjectiveIndex]){ showToast('No se encontró el objetivo seleccionado'); return; }
   const objetivosAnteriores = objetivos[dashObjectiveIndex].series;
+  const completadoAnterior = objetivos[dashObjectiveIndex].completado;
   objetivos[dashObjectiveIndex].series = dashSeries.map(s=>({mes:s.mes, valor:Number(s.valor)||0}));
+  objetivos[dashObjectiveIndex].completado = calcularCompletadoObjetivo(objetivos[dashObjectiveIndex]);
   try{
     await graphActualizarProyecto(proyectos[pIdx]);
     showToast('Evolución mensual guardada');
+    renderTabs();
+    render();
   }catch(e){
     console.error(e);
     objetivos[dashObjectiveIndex].series = objetivosAnteriores;
+    objetivos[dashObjectiveIndex].completado = completadoAnterior;
     showToast('Error al guardar evolución: ' + (e && e.message ? e.message : e));
   }
 });
