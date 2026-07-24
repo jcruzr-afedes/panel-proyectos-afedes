@@ -348,6 +348,11 @@
   .projobj-chart-wrap{margin-left:32px;background:var(--bg);border-radius:9px;padding:6px 4px 0;}
   .projobj-empty{font-size:12px;color:var(--muted);margin-left:32px;font-style:italic;}
   .obj-remove{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 6px;flex-shrink:0;}
+  .obj-edit{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 6px;flex-shrink:0;}
+  .obj-edit:hover{color:var(--orange-dark);}
+  .obj-edit-save{background:none;border:none;color:var(--verde);cursor:pointer;font-size:15px;font-weight:800;padding:2px 6px;flex-shrink:0;}
+  .obj-edit-cancel{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 6px;flex-shrink:0;}
+  .obj-edit-cancel:hover{color:var(--danger);}
   .obj-remove:hover{color:var(--danger);}
   .add-obj-row{display:flex;gap:8px;margin-top:2px;}
   .add-obj-row input{
@@ -916,6 +921,7 @@ let currentEstado = 'azul';
 let currentDocs = [];
 let currentFormaciones = [];
 let currentObjetivos = [];
+let objEditandoIndex = null; // índice del objetivo cuyo texto se está editando ahora mismo (o null)
 let activeTab = 'todos';
 
 const seedData = [
@@ -1297,6 +1303,7 @@ function openDrawer(id){
   currentDocs = p ? JSON.parse(JSON.stringify(p.docs||[])) : [];
   currentFormaciones = p ? JSON.parse(JSON.stringify(p.formaciones||[])) : [];
   currentObjetivos = p ? JSON.parse(JSON.stringify(p.objetivosLista||[])) : [];
+  objEditandoIndex = null;
   updateEstadoPicker();
   renderDocsList();
   renderFormacionesList();
@@ -1312,6 +1319,7 @@ function closeDrawer(){
   overlay.classList.remove('open');
   drawer.classList.remove('open');
   currentId = null;
+  objEditandoIndex = null;
 }
 
 // --- Panel "Objetivos y evolución" por proyecto (vista de solo lectura) ---
@@ -1662,12 +1670,30 @@ function renderObjetivosList(){
     } else {
       metaHtml = `<div class="projobj-meta" style="font-style:italic;">Añade su evolución mensual desde "Cuadro mensual objetivos".</div>`;
     }
+
+    const enEdicion = objEditandoIndex === i;
+    const textoHtml = enEdicion
+      ? `
+        <textarea class="obj-edit-textarea" data-i="${i}" rows="2" style="flex:1;font-family:inherit;font-size:13.5px;line-height:1.4;padding:6px 8px;border-radius:7px;border:1px solid var(--line-strong);resize:vertical;">${escapeHtml(o.texto)}</textarea>
+      `
+      : `<div class="projobj-texto ${o.completado?'done':''}" style="flex:1;">${escapeHtml(o.texto)}</div>`;
+
+    const accionesHtml = enEdicion
+      ? `
+        <button class="obj-edit-save" data-i="${i}" title="Guardar texto">✓</button>
+        <button class="obj-edit-cancel" data-i="${i}" title="Cancelar">✕</button>
+      `
+      : `
+        <button class="obj-edit" data-i="${i}" title="Editar texto">✏️</button>
+        <button class="obj-remove" data-i="${i}" title="Eliminar">✕</button>
+      `;
+
     return `
     <div class="projobj-card" style="margin-bottom:10px;padding:12px 14px;">
       <div class="projobj-top">
         <div class="projobj-badge ${o.completado?'checked':''}" title="${o.completado?'Objetivo completado':'Objetivo en curso'}">${o.completado?'✓':''}</div>
-        <div class="projobj-texto ${o.completado?'done':''}" style="flex:1;">${escapeHtml(o.texto)}</div>
-        <button class="obj-remove" data-i="${i}" title="Eliminar">✕</button>
+        ${textoHtml}
+        ${accionesHtml}
       </div>
       ${metaHtml}
       ${chartHtml}
@@ -1677,6 +1703,23 @@ function renderObjetivosList(){
 
   wrap.querySelectorAll('.obj-remove').forEach(el=>{
     el.addEventListener('click', ()=>{ currentObjetivos.splice(el.dataset.i,1); renderObjetivosList(); });
+  });
+  wrap.querySelectorAll('.obj-edit').forEach(el=>{
+    el.addEventListener('click', ()=>{ objEditandoIndex = parseInt(el.dataset.i,10); renderObjetivosList(); });
+  });
+  wrap.querySelectorAll('.obj-edit-cancel').forEach(el=>{
+    el.addEventListener('click', ()=>{ objEditandoIndex = null; renderObjetivosList(); });
+  });
+  wrap.querySelectorAll('.obj-edit-save').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const i = parseInt(el.dataset.i,10);
+      const textarea = wrap.querySelector(`.obj-edit-textarea[data-i="${i}"]`);
+      const nuevoTexto = textarea.value.trim();
+      if(!nuevoTexto){ showToast('El objetivo no puede quedar vacío'); return; }
+      currentObjetivos[i].texto = nuevoTexto;
+      objEditandoIndex = null;
+      renderObjetivosList();
+    });
   });
 }
 
