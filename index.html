@@ -81,6 +81,29 @@
   .panel-objetivos .stats{margin-bottom:20px;}
   .panel-objetivos .funder-group{margin-bottom:0;}
 
+  .panel-indicadores{
+    background:var(--rosa-tint);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:20px 20px 4px;
+    margin-bottom:24px;
+  }
+  .panel-indicadores .stats{margin-bottom:20px;}
+  .panel-indicadores .funder-group{margin-bottom:0;}
+
+  .cp-list{margin-top:14px;}
+  .cp-row{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;margin-bottom:8px;
+  }
+  .cp-label{font-size:13.5px;line-height:1.3;flex:1;}
+  .cp-toggle{
+    flex-shrink:0;min-width:56px;text-align:center;border:none;border-radius:20px;padding:6px 14px;
+    font-size:12.5px;font-weight:700;cursor:pointer;transition:background .12s ease;
+  }
+  .cp-toggle.si{background:var(--verde-tint);color:var(--verde);}
+  .cp-toggle.no{background:var(--gris-tint);color:var(--muted);}
+
   /* Panel que agrupa el selector de filtros (búsqueda, estado, orden, financiador) */
   .panel-selector{
     background:var(--azul-tint);
@@ -421,12 +444,12 @@
       <button class="btn btn-ghost" id="btnImportJson">Cargar copia</button>
       <input type="file" id="fileImportJson" accept="application/json" style="display:none;">
       <button class="btn btn-primary" id="btnNew">+ Nuevo proyecto</button>
-      <button class="btn btn-ghost" id="btnObjectivesDashboard">Cuadro mensual objetivos</button>
+      <button class="btn btn-ghost" id="btnObjectivesDashboard">Cuadro mensual objetivos e indicadores</button>
       <button class="btn btn-ghost" id="btnSignOut" style="display:none;">Cerrar sesión</button>
     </div>
   </div>
 
-  <div class="stats">
+  <div class="stats" style="grid-template-columns:repeat(3,1fr);">
     <div class="stat-card">
       <div class="num" id="statTotal">0</div>
       <div class="lbl">Proyectos activos</div>
@@ -434,10 +457,6 @@
     <div class="stat-card urgent">
       <div class="num" id="statUrgent">0</div>
       <div class="lbl">Finalizan en &lt; 30 días</div>
-    </div>
-    <div class="stat-card warn">
-      <div class="num" id="statDocsPend">0</div>
-      <div class="lbl">Documentos pendientes</div>
     </div>
     <div class="stat-card ok">
       <div class="num" id="statFinalizados">0</div>
@@ -503,6 +522,39 @@
       </div>
       <div id="rankingObjetivosChart" style="margin-bottom:14px;overflow-x:auto;"></div>
       <div id="rankingObjetivosList"></div>
+    </div>
+  </div>
+
+  <div class="panel-indicadores">
+    <div class="stats" id="statsIndicadores">
+      <div class="stat-card">
+        <div class="num" id="kpiTotalIndicadores">0</div>
+        <div class="lbl">Total de indicadores</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="kpiIndicadoresCompletados">0</div>
+        <div class="lbl">Indicadores completados</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="kpiPorcentajeCompletadoIndicadores">0%</div>
+        <div class="lbl">% global completado</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="kpiProyectosRiesgoIndicadores">0</div>
+        <div class="lbl">Proyectos en riesgo (&lt;50% indicadores)</div>
+      </div>
+    </div>
+
+    <div class="funder-group" id="rankingIndicadores">
+      <div class="funder-head">
+        <div class="funder-icon">📣</div>
+        <div>
+          <h3>Ranking por indicadores de publicidad/promoción</h3>
+          <div class="funder-count" id="rankingIndicadoresCount">0 proyectos con indicadores</div>
+        </div>
+      </div>
+      <div id="rankingIndicadoresChart" style="margin-bottom:14px;overflow-x:auto;"></div>
+      <div id="rankingIndicadoresList"></div>
     </div>
   </div>
 
@@ -603,31 +655,37 @@
     </div>
 
     <div class="section-title">
-      <span>Documentación y cartelería oficial</span>
+      <span>Indicadores seguimiento publicidad/promoción</span>
     </div>
-    <div id="docsList"></div>
-    <div class="add-doc-row">
-      <select id="newDocTipo">
-        <option>Convocatoria</option>
-        <option>Justificación</option>
-        <option>Cartelería</option>
-        <option>Resumen (2 hojas)</option>
-        <option>Boletín papel</option>
-        <option>Boletín digital</option>
-        <option>Foto/vídeo con cartel</option>
-        <option>Otro</option>
-      </select>
-      <button class="btn btn-ghost btn-sm" id="btnAddDoc">+ Añadir documento</button>
-    </div>
-    <div class="file-note">
-      Este panel no almacena archivos binarios. Pega el enlace donde esté el archivo real (SharePoint, OneDrive…) y marca aquí el estado de entrega. Si el documento es de tipo "Cartelería" y el enlace apunta a una imagen, se mostrará automáticamente una previsualización.
+    <div class="panel-indicadores" style="padding-bottom:20px;">
+      <div class="obj-progress-wrap">
+        <div class="obj-progress-top">
+          <span class="pct" id="indPct">0%</span>
+          <span class="cnt" id="indCnt">0 de 0 completados</span>
+        </div>
+        <div class="obj-progress-bar"><div class="obj-progress-fill" id="indProgressFill" style="width:0%;"></div></div>
+      </div>
+      <div id="indicadoresList"></div>
+      <div class="add-obj-row">
+        <input type="text" id="newIndTexto" placeholder="Añadir un indicador de publicidad/promoción…">
+        <button class="btn btn-ghost btn-sm" id="btnAddIndicador">+ Añadir</button>
+      </div>
     </div>
 
     <div class="section-title">
-      <span>Formación asociada al proyecto</span>
+      <span>Control Proyectos</span>
     </div>
-    <div id="formacionesList"></div>
-    <button class="btn btn-ghost btn-sm add-form-btn" id="btnAddFormacion">+ Añadir formación</button>
+    <div class="row-2">
+      <div class="field">
+        <label>Persona que HACE copy+prensa+foto+video</label>
+        <input type="text" id="cp_hace" placeholder="Nombre">
+      </div>
+      <div class="field">
+        <label>Persona que REVISA copy+prensa+foto+video</label>
+        <input type="text" id="cp_revisa" placeholder="Nombre">
+      </div>
+    </div>
+    <div id="controlProyectosList" class="cp-list"></div>
 
   </div>
   </div>
@@ -644,7 +702,7 @@
 
 <div class="drawer" id="objDashboard">
   <div class="drawer-head">
-    <h2>Cuadro mensual de objetivos</h2>
+    <h2>Cuadro mensual objetivos e indicadores</h2>
     <button class="close-x" id="closeObjDashboard">✕</button>
   </div>
   <div class="drawer-body">
@@ -656,12 +714,12 @@
       </div>
 
       <div class="field">
-        <label>Objetivo</label>
+        <label>Objetivo / indicador</label>
         <select id="dashObjectiveSelect"></select>
       </div>
 
       <div class="field mono" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-top:12px;">
-        <span id="dashSummary">Selecciona proyecto y objetivo para ver la evolución mensual.</span>
+        <span id="dashSummary">Selecciona proyecto y objetivo/indicador para ver la evolución mensual.</span>
       </div>
 
       <div id="dashChart" style="margin:14px 0;overflow-x:auto;"></div>
@@ -918,10 +976,33 @@ document.getElementById('btnSignOut').addEventListener('click', cerrarSesion);
 let proyectos = [];
 let currentId = null;
 let currentEstado = 'azul';
-let currentDocs = [];
-let currentFormaciones = [];
 let currentObjetivos = [];
 let objEditandoIndex = null; // índice del objetivo cuyo texto se está editando ahora mismo (o null)
+let currentIndicadores = [];
+let indEditandoIndex = null; // índice del indicador cuyo texto se está editando ahora mismo (o null)
+let currentControlProyectos = {};
+
+// Definición fija de los campos Sí/No de "Control Proyectos" (clave interna + etiqueta visible).
+const CONTROL_PROYECTOS_CAMPOS = [
+  {key:'carpetaBandeja', label:'Carpeta en Bandeja'},
+  {key:'proyectoEnvRecibido', label:'Proyecto env-recibido'},
+  {key:'resumenDosHojas', label:'Resumen (2 hojas)'},
+  {key:'cartelEntrada', label:'Cartel entrada'},
+  {key:'cartelOtraSede', label:'Cartel - otra sede'},
+  {key:'serviciosGratuitos', label:'Servicios Gratuitos'},
+  {key:'videosUsuariasCarteles', label:'Videos usuarias /carteles'},
+  {key:'videosTecnicasCarteles', label:'Videos técnicas/carteles'},
+  {key:'publicacionBoletinPapel', label:'Publicación boletín papel'},
+  {key:'publicacionBoletinDigital', label:'Publicación boletín digital'},
+  {key:'videosTablaControl', label:'Videos tabla control'},
+];
+
+// Crea un objeto de Control Proyectos con todos los campos a sus valores por defecto.
+function nuevoControlProyectos(){
+  const base = { hace:'', revisa:'' };
+  CONTROL_PROYECTOS_CAMPOS.forEach(c=>{ base[c.key] = false; });
+  return base;
+}
 let activeTab = 'todos';
 
 const seedData = [
@@ -1022,20 +1103,32 @@ function calcularCompletadoObjetivo(o){
 // cuyo estado guardado no coincida con lo que dicen sus datos reales. Así el
 // ranking y las estadísticas de la pantalla principal están siempre al día,
 // sin depender de que alguien abra cada ficha una a una.
+// Recalcula el estado completado de objetivos E indicadores de todos los proyectos,
+// y de paso retira definitivamente los datos de documentación/formación (secciones
+// eliminadas de la ficha) y crea la lista de indicadores si un proyecto no la tiene
+// todavía. Corrige en SharePoint cualquier proyecto cuyos datos guardados no
+// coincidan con esto, para que el ranking y las estadísticas estén siempre al día.
 async function recalcularYCorregirCompletados(){
   for(const p of proyectos){
-    if(!Array.isArray(p.objetivosLista) || p.objetivosLista.length === 0) continue;
     let cambios = false;
-    p.objetivosLista.forEach(o=>{
+
+    if('docs' in p){ delete p.docs; cambios = true; }
+    if('formaciones' in p){ delete p.formaciones; cambios = true; }
+    if(!Array.isArray(p.indicadoresLista)){ p.indicadoresLista = []; cambios = true; }
+    if(!p.controlProyectos || typeof p.controlProyectos !== 'object'){ p.controlProyectos = nuevoControlProyectos(); cambios = true; }
+
+    (p.objetivosLista||[]).forEach(o=>{
       const valorCorrecto = calcularCompletadoObjetivo(o);
-      if(!!o.completado !== valorCorrecto){
-        o.completado = valorCorrecto;
-        cambios = true;
-      }
+      if(!!o.completado !== valorCorrecto){ o.completado = valorCorrecto; cambios = true; }
     });
+    (p.indicadoresLista||[]).forEach(o=>{
+      const valorCorrecto = calcularCompletadoObjetivo(o);
+      if(!!o.completado !== valorCorrecto){ o.completado = valorCorrecto; cambios = true; }
+    });
+
     if(cambios){
       try{ await graphActualizarProyecto(p); }
-      catch(e){ console.error('No se pudo corregir el estado de objetivos de "' + p.nombre + '":', e); }
+      catch(e){ console.error('No se pudo corregir/migrar el proyecto "' + p.nombre + '":', e); }
     }
   }
 }
@@ -1208,6 +1301,92 @@ function renderRankingObjetivos(){
   });
 }
 
+function actualizarDashboardIndicadores(){
+  let totalIndicadores = 0;
+  let indicadoresCompletados = 0;
+  let proyectosEnRiesgo = 0;
+
+  proyectosFiltradosActuales().forEach(p=>{
+    const indicadores = p.indicadoresLista || [];
+    const tot = indicadores.length;
+    const done = indicadores.filter(o=>o.completado).length;
+    if(tot > 0){
+      totalIndicadores += tot;
+      indicadoresCompletados += done;
+      const pct = done / tot;
+      if(p.estado !== 'gris' && pct < 0.5){
+        proyectosEnRiesgo++;
+      }
+    }
+  });
+
+  const pctGlobal = totalIndicadores ? Math.round((indicadoresCompletados / totalIndicadores) * 100) : 0;
+
+  const elTotal = document.getElementById('kpiTotalIndicadores');
+  const elDone = document.getElementById('kpiIndicadoresCompletados');
+  const elPct = document.getElementById('kpiPorcentajeCompletadoIndicadores');
+  const elRisk = document.getElementById('kpiProyectosRiesgoIndicadores');
+
+  if(elTotal) elTotal.textContent = totalIndicadores;
+  if(elDone) elDone.textContent = indicadoresCompletados;
+  if(elPct) elPct.textContent = pctGlobal + '%';
+  if(elRisk) elRisk.textContent = proyectosEnRiesgo;
+}
+
+function renderRankingIndicadores(){
+  const cont = document.getElementById('rankingIndicadoresList');
+  const chartEl = document.getElementById('rankingIndicadoresChart');
+  const countEl = document.getElementById('rankingIndicadoresCount');
+  if(!cont || !countEl) return;
+
+  const items = proyectosFiltradosActuales().map(p=>{
+    const indicadores = p.indicadoresLista || [];
+    const tot = indicadores.length;
+    const done = indicadores.filter(o=>o.completado).length;
+    const pct = tot ? Math.round((done/tot)*100) : 0;
+    return {p, tot, done, pct};
+  }).filter(x=>x.tot>0).sort((a,b)=>{
+    if(b.done !== a.done) return b.done - a.done;
+    return b.pct - a.pct;
+  });
+
+  if(items.length === 0){
+    countEl.textContent = 'Sin proyectos con indicadores definidos';
+    cont.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Todavía no hay proyectos con indicadores añadidos.</div>';
+    if(chartEl) chartEl.innerHTML = '';
+    return;
+  }
+
+  countEl.textContent = items.length + ' proyectos con indicadores';
+  if(chartEl) chartEl.innerHTML = buildRankingChartSVG(items);
+
+  cont.innerHTML = items.map((x,idx)=>`
+    <div class="card estado-${x.p.estado}" style="margin-bottom:8px;border-left-width:3px;" data-id="${x.p.id}">
+      <div class="card-inner">
+        <div class="card-top">
+          <div class="card-title">${idx+1}. ${escapeHtml(x.p.nombre)}</div>
+          <span class="badge badge-${x.p.estado}">${estadoLabel(x.p.estado)}</span>
+        </div>
+        <div class="card-progress-wrap">
+          <div class="card-progress-bar"><div class="card-progress-fill" style="width:${x.pct}%;background:var(--rosa);"></div></div>
+          <div class="card-progress-label"><span>${x.done}/${x.tot} indicadores</span><span>${x.pct}%</span></div>
+        </div>
+        <button class="btn btn-ghost btn-sm obj-evolucion-btn" data-id="${x.p.id}" style="margin-top:10px;">📈 Ver objetivos y evolución</button>
+      </div>
+    </div>
+  `).join('');
+
+  cont.querySelectorAll('.card').forEach(el=>{
+    el.addEventListener('click', ()=> openDrawer(el.dataset.id));
+  });
+  cont.querySelectorAll('.obj-evolucion-btn').forEach(el=>{
+    el.addEventListener('click', (ev)=>{
+      ev.stopPropagation();
+      openProjectObjectivesView(el.dataset.id);
+    });
+  });
+}
+
 
 function render(){
   const sortBy = document.getElementById('sortBy').value;
@@ -1238,15 +1417,14 @@ function render(){
   document.getElementById('statUrgent').textContent = proyectos.filter(p=>{
     const d = daysUntil(p.fecha); return d !== null && d >= 0 && d <= 30 && p.estado !== 'gris';
   }).length;
-  document.getElementById('statDocsPend').textContent = proyectos.reduce((acc,p)=> acc + (p.docs||[]).filter(d=>d.estado !== 'entregado').length, 0);
   document.getElementById('statFinalizados').textContent = proyectos.filter(p=>p.estado==='gris').length;
   actualizarDashboardObjetivos();
   renderRankingObjetivos();
+  actualizarDashboardIndicadores();
+  renderRankingIndicadores();
 }
 
 function cardHtml(p){
-  const docs = p.docs || [];
-  const docBars = docs.length ? docs.map(d=>`<i class="${d.estado==='entregado'?'done':'pending'}"></i>`).join('') : '';
   const objetivoText = p.objetivo ? `${escapeHtml(p.objetivo.slice(0,110))}${p.objetivo.length>110?'…':''}` : '<span style="color:var(--muted);font-style:italic;">Objetivo sin completar</span>';
   const cartelThumb = p.cartel ? `<img class="card-cartel-thumb" src="${escapeHtml(p.cartel)}" alt="Cartel de ${escapeHtml(p.nombre)}" loading="lazy" onerror="this.style.display='none'">` : '';
   const objList = p.objetivosLista || [];
@@ -1258,6 +1436,15 @@ function cardHtml(p){
       <div class="card-progress-bar"><div class="card-progress-fill" style="width:${objPct}%;"></div></div>
       <div class="card-progress-label"><span>${objDone}/${objTotal} objetivos</span><span>${objPct}%</span></div>
     </div>` : '';
+  const indList = p.indicadoresLista || [];
+  const indTotal = indList.length;
+  const indDone = indList.filter(o=>o.completado).length;
+  const indPct = indTotal ? Math.round((indDone/indTotal)*100) : 0;
+  const progressIndHtml = indTotal ? `
+    <div class="card-progress-wrap">
+      <div class="card-progress-bar"><div class="card-progress-fill" style="width:${indPct}%;background:var(--rosa);"></div></div>
+      <div class="card-progress-label"><span>${indDone}/${indTotal} indicadores</span><span>${indPct}%</span></div>
+    </div>` : '';
   return `
   <div class="card estado-${p.estado}" data-id="${p.id}">
     <div class="card-inner">
@@ -1266,15 +1453,14 @@ function cardHtml(p){
       <div class="card-title" style="flex:1;min-width:0;">${escapeHtml(p.nombre)}</div>
       <span class="badge badge-${p.estado}">${estadoLabel(p.estado)}</span>
     </div>
-    ${(p.formaciones && p.formaciones.length) ? `<div class="colectivo-tag" style="background:var(--azul-tint);color:var(--azul);">🎓 ${p.formaciones.length} formación${p.formaciones.length!==1?'es':''}</div>` : ''}
     <div class="card-fin">${objetivoText}</div>
     ${p.colectivo ? `<div class="colectivo-tag">${escapeHtml(p.colectivo.slice(0,70))}${p.colectivo.length>70?'…':''}</div>` : ''}
     <div class="card-meta">
       <span style="font-size:11px;color:var(--muted);">${escapeHtml((p.financiador||'').slice(0,44))}${(p.financiador||'').length>44?'…':''}</span>
       ${countdownBadge(p.fecha)}
     </div>
-    ${docBars ? `<div class="doc-progress">${docBars}</div>` : ''}
     ${progressHtml}
+    ${progressIndHtml}
     </div>
   </div>`;
 }
@@ -1300,14 +1486,17 @@ function openDrawer(id){
   document.getElementById('f_revisa').value = p ? p.revisa : '';
   document.getElementById('f_observaciones').value = p ? p.observaciones : '';
   currentEstado = p ? p.estado : 'azul';
-  currentDocs = p ? JSON.parse(JSON.stringify(p.docs||[])) : [];
-  currentFormaciones = p ? JSON.parse(JSON.stringify(p.formaciones||[])) : [];
   currentObjetivos = p ? JSON.parse(JSON.stringify(p.objetivosLista||[])) : [];
   objEditandoIndex = null;
+  currentIndicadores = p ? JSON.parse(JSON.stringify(p.indicadoresLista||[])) : [];
+  indEditandoIndex = null;
+  currentControlProyectos = p ? {...nuevoControlProyectos(), ...(p.controlProyectos||{})} : nuevoControlProyectos();
+  document.getElementById('cp_hace').value = currentControlProyectos.hace || '';
+  document.getElementById('cp_revisa').value = currentControlProyectos.revisa || '';
   updateEstadoPicker();
-  renderDocsList();
-  renderFormacionesList();
   renderObjetivosList();
+  renderIndicadoresList();
+  renderControlProyectosList();
 
   document.getElementById('btnDelete').style.display = p ? 'inline-flex' : 'none';
 
@@ -1338,15 +1527,8 @@ function closeProjectObjectivesView(){
   if(dash) dash.classList.remove('open');
 }
 
-function renderProjectObjectivesBody(p){
-  const body = document.getElementById('projDashBody');
-  if(!body) return;
-  const objetivos = p.objetivosLista || [];
-  if(objetivos.length === 0){
-    body.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Este proyecto no tiene objetivos definidos.</div>';
-    return;
-  }
-  body.innerHTML = objetivos.map(o=>{
+function renderListaObjetivosSoloLectura(lista){
+  return lista.map(o=>{
     const target = extraerMetaObjetivo(o.texto);
     const tieneSerie = Array.isArray(o.series) && o.series.length > 0;
     let metaHtml = '';
@@ -1358,7 +1540,7 @@ function renderProjectObjectivesBody(p){
       chartHtml = `<div class="projobj-chart-wrap">${buildEvolucionChartSVG(o.series, target, {width:660, height:190})}</div>`;
     } else {
       metaHtml = target ? `Meta: ${target}` : '';
-      chartHtml = `<div class="projobj-empty">Sin datos mensuales registrados todavía. Añádelos desde "Cuadro mensual objetivos".</div>`;
+      chartHtml = `<div class="projobj-empty">Sin datos mensuales registrados todavía. Añádelos desde "Cuadro mensual objetivos e indicadores".</div>`;
     }
     return `
       <div class="projobj-card">
@@ -1371,6 +1553,31 @@ function renderProjectObjectivesBody(p){
       </div>
     `;
   }).join('');
+}
+
+function renderProjectObjectivesBody(p){
+  const body = document.getElementById('projDashBody');
+  if(!body) return;
+  const objetivos = p.objetivosLista || [];
+  const indicadores = p.indicadoresLista || [];
+
+  if(objetivos.length === 0 && indicadores.length === 0){
+    body.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Este proyecto no tiene objetivos ni indicadores definidos.</div>';
+    return;
+  }
+
+  let html = '';
+  html += `<div class="section-title"><span>Objetivos</span></div>`;
+  html += objetivos.length
+    ? renderListaObjetivosSoloLectura(objetivos)
+    : '<div style="font-size:12.5px;color:var(--muted);padding:2px 2px 16px;">Este proyecto no tiene objetivos definidos.</div>';
+
+  html += `<div class="section-title"><span>Indicadores de publicidad/promoción</span></div>`;
+  html += indicadores.length
+    ? renderListaObjetivosSoloLectura(indicadores)
+    : '<div style="font-size:12.5px;color:var(--muted);padding:2px 2px 16px;">Este proyecto no tiene indicadores definidos.</div>';
+
+  body.innerHTML = html;
 }
 
 document.getElementById('closeProjDash').addEventListener('click', ()=>{
@@ -1408,135 +1615,6 @@ function updateEstadoPicker(){
 }
 document.querySelectorAll('.estado-opt').forEach(el=>{
   el.addEventListener('click', ()=>{ currentEstado = el.dataset.v; updateEstadoPicker(); });
-});
-
-function looksLikeImage(url){
-  return /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(url||'');
-}
-
-function renderDocsList(){
-  const wrap = document.getElementById('docsList');
-  if(currentDocs.length === 0){
-    wrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Sin documentos registrados todavía.</div>`;
-    return;
-  }
-  wrap.innerHTML = currentDocs.map((d,i)=>{
-    const showPreview = d.tipo === 'Cartelería' && d.link && looksLikeImage(d.link);
-    return `
-    <div class="doc-item">
-      <div class="doc-item-top">
-        <select data-i="${i}" class="doc-tipo-sel">
-          ${["Convocatoria","Justificación","Cartelería","Resumen (2 hojas)","Boletín papel","Boletín digital","Foto/vídeo con cartel","Otro"].map(t=>`<option ${t===d.tipo?'selected':''}>${t}</option>`).join('')}
-        </select>
-        <button class="doc-remove" data-i="${i}" title="Eliminar">✕</button>
-      </div>
-      <div class="doc-item-row">
-        <button class="doc-status st-${d.estado}" data-i="${i}">${d.estado === 'pendiente' ? 'Pendiente' : d.estado === 'revision' ? 'En revisión' : 'Entregado'}</button>
-        <input type="text" class="doc-nota" data-i="${i}" placeholder="Trimestre / fecha…" value="${escapeHtml(d.nota||'')}">
-      </div>
-      <div class="doc-item-row" style="margin-top:6px;">
-        <input type="text" class="doc-link" data-i="${i}" placeholder="${d.tipo==='Cartelería' ? 'Enlace a la imagen del cartel…' : 'Enlace (Mailchimp, SharePoint…)'}" value="${escapeHtml(d.link||'')}">
-      </div>
-      ${d.tipo==='Cartelería' ? `<img class="doc-preview ${showPreview?'show':''}" data-i="${i}" src="${escapeHtml(d.link||'')}" alt="Cartelería" onerror="this.classList.remove('show')">` : ''}
-    </div>
-  `;}).join('');
-
-  wrap.querySelectorAll('.doc-tipo-sel').forEach(el=>{
-    el.addEventListener('change', e=>{ currentDocs[el.dataset.i].tipo = el.value; renderDocsList(); });
-  });
-  wrap.querySelectorAll('.doc-remove').forEach(el=>{
-    el.addEventListener('click', ()=>{ currentDocs.splice(el.dataset.i,1); renderDocsList(); });
-  });
-  wrap.querySelectorAll('.doc-status').forEach(el=>{
-    el.addEventListener('click', ()=>{
-      const order = ['pendiente','revision','entregado'];
-      const i = el.dataset.i;
-      const cur = currentDocs[i].estado;
-      currentDocs[i].estado = order[(order.indexOf(cur)+1) % order.length];
-      renderDocsList();
-    });
-  });
-  wrap.querySelectorAll('.doc-nota').forEach(el=>{
-    el.addEventListener('input', ()=>{ currentDocs[el.dataset.i].nota = el.value; });
-  });
-  wrap.querySelectorAll('.doc-link').forEach(el=>{
-    el.addEventListener('input', ()=>{
-      currentDocs[el.dataset.i].link = el.value;
-      if(currentDocs[el.dataset.i].tipo === 'Cartelería') renderDocsList();
-    });
-  });
-}
-
-document.getElementById('btnAddDoc').addEventListener('click', ()=>{
-  const tipo = document.getElementById('newDocTipo').value;
-  currentDocs.push({tipo, estado:'pendiente', nota:'', link:''});
-  renderDocsList();
-});
-
-function nuevaFormacion(){
-  return { nombre:'', fechaInicio:'', lugar:'', horario:'', horas:'', practicas:'Sin prácticas', enlace:'' };
-}
-
-function renderFormacionesList(){
-  const wrap = document.getElementById('formacionesList');
-  if(!currentFormaciones || currentFormaciones.length === 0){
-    wrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">Este proyecto no tiene formación asociada todavía.</div>`;
-    return;
-  }
-  wrap.innerHTML = currentFormaciones.map((f,i)=>`
-    <div class="form-item">
-      <div class="form-item-head">
-        <span>Curso ${i+1}</span>
-        <button class="doc-remove" data-i="${i}" title="Eliminar">✕</button>
-      </div>
-      <div class="form-grid">
-        <div class="full">
-          <label>Nombre del curso</label>
-          <input type="text" data-i="${i}" data-field="nombre" value="${escapeHtml(f.nombre)}" placeholder="Ej. Competencia Digital Básica">
-        </div>
-        <div>
-          <label>Fecha de inicio</label>
-          <input type="date" data-i="${i}" data-field="fechaInicio" value="${escapeHtml(f.fechaInicio)}">
-        </div>
-        <div>
-          <label>Número de horas</label>
-          <input type="text" data-i="${i}" data-field="horas" value="${escapeHtml(f.horas)}" placeholder="Ej. 60 horas">
-        </div>
-        <div>
-          <label>Lugar de impartición</label>
-          <input type="text" data-i="${i}" data-field="lugar" value="${escapeHtml(f.lugar)}" placeholder="Ej. Sede Icod de los Vinos">
-        </div>
-        <div>
-          <label>Horario</label>
-          <input type="text" data-i="${i}" data-field="horario" value="${escapeHtml(f.horario)}" placeholder="Ej. L-V 9:00-13:00">
-        </div>
-        <div class="full">
-          <label>Prácticas</label>
-          <select data-i="${i}" data-field="practicas">
-            ${["Con prácticas","Con posibilidad de prácticas","Sin prácticas"].map(op=>`<option ${op===f.practicas?'selected':''}>${op}</option>`).join('')}
-          </select>
-        </div>
-        <div class="full">
-          <label>Enlace en la web de AFEDES</label>
-          <input type="url" data-i="${i}" data-field="enlace" value="${escapeHtml(f.enlace)}" placeholder="https://www.afedes.org/…">
-        </div>
-      </div>
-    </div>
-  `).join('');
-
-  wrap.querySelectorAll('.doc-remove').forEach(el=>{
-    el.addEventListener('click', ()=>{ currentFormaciones.splice(el.dataset.i,1); renderFormacionesList(); });
-  });
-  wrap.querySelectorAll('input, select').forEach(el=>{
-    el.addEventListener('input', ()=>{
-      currentFormaciones[el.dataset.i][el.dataset.field] = el.value;
-    });
-  });
-}
-
-document.getElementById('btnAddFormacion').addEventListener('click', ()=>{
-  currentFormaciones.push(nuevaFormacion());
-  renderFormacionesList();
 });
 
 function objUid(){ return 'o' + Date.now() + Math.random().toString(36).slice(2,6); }
@@ -1668,7 +1746,7 @@ function renderObjetivosList(){
       metaHtml = `<div class="projobj-meta">${escapeHtml(meta)}</div>`;
       chartHtml = `<div class="projobj-chart-wrap">${buildEvolucionChartSVG(o.series, target, {width:600, height:170})}</div>`;
     } else {
-      metaHtml = `<div class="projobj-meta" style="font-style:italic;">Añade su evolución mensual desde "Cuadro mensual objetivos".</div>`;
+      metaHtml = `<div class="projobj-meta" style="font-style:italic;">Añade su evolución mensual desde "Cuadro mensual objetivos e indicadores".</div>`;
     }
 
     const enEdicion = objEditandoIndex === i;
@@ -1737,6 +1815,132 @@ document.getElementById('newObjTexto').addEventListener('keydown', (e)=>{
   if(e.key === 'Enter'){ e.preventDefault(); addObjetivoFromInput(); }
 });
 
+// --- Indicadores de seguimiento de publicidad/promoción (misma lógica que Objetivos, en un apartado independiente) ---
+
+function renderIndicadoresList(){
+  const wrap = document.getElementById('indicadoresList');
+
+  currentIndicadores.forEach(o=>{
+    o.completado = calcularCompletadoObjetivo(o);
+  });
+
+  const total = currentIndicadores.length;
+  const done = currentIndicadores.filter(o=>o.completado).length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+
+  document.getElementById('indPct').textContent = pct + '%';
+  document.getElementById('indCnt').textContent = `${done} de ${total} completados`;
+  document.getElementById('indProgressFill').style.width = pct + '%';
+
+  if(total === 0){
+    wrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px 12px;">Todavía no hay indicadores añadidos para este proyecto.</div>`;
+    return;
+  }
+
+  wrap.innerHTML = currentIndicadores.map((o,i)=>{
+    const target = extraerMetaObjetivo(o.texto);
+    const tieneSerie = Array.isArray(o.series) && o.series.length > 0;
+    let metaHtml = '';
+    let chartHtml = '';
+    if(tieneSerie){
+      const totalSeries = o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0);
+      const pctSerie = calcularPctObjetivo(totalSeries, target);
+      const meta = target ? `Total acumulado: ${totalSeries} de ${target} (${pctSerie}%)` : `Total acumulado: ${totalSeries}`;
+      metaHtml = `<div class="projobj-meta">${escapeHtml(meta)}</div>`;
+      chartHtml = `<div class="projobj-chart-wrap">${buildEvolucionChartSVG(o.series, target, {width:600, height:170})}</div>`;
+    } else {
+      metaHtml = `<div class="projobj-meta" style="font-style:italic;">Añade su evolución mensual desde "Cuadro mensual objetivos e indicadores".</div>`;
+    }
+
+    const enEdicion = indEditandoIndex === i;
+    const textoHtml = enEdicion
+      ? `
+        <textarea class="ind-edit-textarea" data-i="${i}" rows="2" style="flex:1;font-family:inherit;font-size:13.5px;line-height:1.4;padding:6px 8px;border-radius:7px;border:1px solid var(--line-strong);resize:vertical;">${escapeHtml(o.texto)}</textarea>
+      `
+      : `<div class="projobj-texto ${o.completado?'done':''}" style="flex:1;">${escapeHtml(o.texto)}</div>`;
+
+    const accionesHtml = enEdicion
+      ? `
+        <button class="ind-edit-save" data-i="${i}" title="Guardar texto">✓</button>
+        <button class="ind-edit-cancel" data-i="${i}" title="Cancelar">✕</button>
+      `
+      : `
+        <button class="ind-edit" data-i="${i}" title="Editar texto">✏️</button>
+        <button class="ind-remove" data-i="${i}" title="Eliminar">✕</button>
+      `;
+
+    return `
+    <div class="projobj-card" style="margin-bottom:10px;padding:12px 14px;">
+      <div class="projobj-top">
+        <div class="projobj-badge ${o.completado?'checked':''}" title="${o.completado?'Indicador completado':'Indicador en curso'}">${o.completado?'✓':''}</div>
+        ${textoHtml}
+        ${accionesHtml}
+      </div>
+      ${metaHtml}
+      ${chartHtml}
+    </div>
+  `;
+  }).join('');
+
+  wrap.querySelectorAll('.ind-remove').forEach(el=>{
+    el.addEventListener('click', ()=>{ currentIndicadores.splice(el.dataset.i,1); renderIndicadoresList(); });
+  });
+  wrap.querySelectorAll('.ind-edit').forEach(el=>{
+    el.addEventListener('click', ()=>{ indEditandoIndex = parseInt(el.dataset.i,10); renderIndicadoresList(); });
+  });
+  wrap.querySelectorAll('.ind-edit-cancel').forEach(el=>{
+    el.addEventListener('click', ()=>{ indEditandoIndex = null; renderIndicadoresList(); });
+  });
+  wrap.querySelectorAll('.ind-edit-save').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const i = parseInt(el.dataset.i,10);
+      const textarea = wrap.querySelector(`.ind-edit-textarea[data-i="${i}"]`);
+      const nuevoTexto = textarea.value.trim();
+      if(!nuevoTexto){ showToast('El indicador no puede quedar vacío'); return; }
+      currentIndicadores[i].texto = nuevoTexto;
+      indEditandoIndex = null;
+      renderIndicadoresList();
+    });
+  });
+}
+
+function addIndicadorFromInput(){
+  const input = document.getElementById('newIndTexto');
+  const texto = input.value.trim();
+  if(!texto) return;
+  currentIndicadores.push({ id: objUid(), texto, completado:false });
+  input.value = '';
+  renderIndicadoresList();
+}
+document.getElementById('btnAddIndicador').addEventListener('click', addIndicadorFromInput);
+document.getElementById('newIndTexto').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter'){ e.preventDefault(); addIndicadorFromInput(); }
+});
+
+// --- Control Proyectos (campos fijos Sí/No + dos personas responsables) ---
+
+function renderControlProyectosList(){
+  const wrap = document.getElementById('controlProyectosList');
+  if(!wrap) return;
+  wrap.innerHTML = CONTROL_PROYECTOS_CAMPOS.map(c=>{
+    const valor = !!currentControlProyectos[c.key];
+    return `
+    <div class="cp-row">
+      <span class="cp-label">${escapeHtml(c.label)}</span>
+      <button class="cp-toggle ${valor?'si':'no'}" data-key="${c.key}">${valor?'Sí':'No'}</button>
+    </div>
+  `;
+  }).join('');
+
+  wrap.querySelectorAll('.cp-toggle').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const key = el.dataset.key;
+      currentControlProyectos[key] = !currentControlProyectos[key];
+      renderControlProyectosList();
+    });
+  });
+}
+
 document.getElementById('btnSave').addEventListener('click', async ()=>{
   const nombre = document.getElementById('f_nombre').value.trim();
   if(!nombre){ showToast('Ponle un nombre al proyecto'); return; }
@@ -1753,9 +1957,13 @@ document.getElementById('btnSave').addEventListener('click', async ()=>{
     revisa: document.getElementById('f_revisa').value.trim(),
     estado: currentEstado,
     observaciones: document.getElementById('f_observaciones').value.trim(),
-    docs: currentDocs,
-    formaciones: currentFormaciones,
     objetivosLista: currentObjetivos,
+    indicadoresLista: currentIndicadores,
+    controlProyectos: {
+      ...currentControlProyectos,
+      hace: document.getElementById('cp_hace').value.trim(),
+      revisa: document.getElementById('cp_revisa').value.trim(),
+    },
   };
 
   try{
@@ -1808,11 +2016,16 @@ document.getElementById('filterEstado').addEventListener('change', render);
 document.getElementById('sortBy').addEventListener('change', render);
 
 document.getElementById('btnExport').addEventListener('click', ()=>{
-  const headers = ['Proyecto','Financiador','Objetivo','Colectivo','Fecha fin','Área','Hace','Revisa','Estado','Observaciones','Documentos pendientes'];
-  const rows = proyectos.map(p=>[
-    p.nombre, p.financiador, p.objetivo, p.colectivo, p.fecha, p.area, p.hace, p.revisa, estadoLabel(p.estado), p.observaciones,
-    (p.docs||[]).filter(d=>d.estado!=='entregado').map(d=>d.tipo).join(' | ')
-  ]);
+  const headers = ['Proyecto','Financiador','Objetivo','Colectivo','Fecha fin','Área','Hace','Revisa','Estado','Observaciones','Objetivos completados','Indicadores completados'];
+  const rows = proyectos.map(p=>{
+    const obj = p.objetivosLista||[];
+    const ind = p.indicadoresLista||[];
+    return [
+      p.nombre, p.financiador, p.objetivo, p.colectivo, p.fecha, p.area, p.hace, p.revisa, estadoLabel(p.estado), p.observaciones,
+      obj.length ? `${obj.filter(o=>o.completado).length}/${obj.length}` : '',
+      ind.length ? `${ind.filter(o=>o.completado).length}/${ind.length}` : ''
+    ];
+  });
   const csv = [headers, ...rows].map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
@@ -1859,13 +2072,21 @@ document.getElementById('fileImportJson').addEventListener('change', async (e)=>
 
 
 
-// --- Cuadro mensual de objetivos ---
+// --- Cuadro mensual objetivos e indicadores ---
 let dashProjectId = null;
+let dashListType = null; // 'objetivos' | 'indicadores'
 let dashObjectiveIndex = null;
 let dashSeries = [];
 
+// Devuelve la lista correspondiente (objetivos o indicadores) del proyecto, según dashListType.
+function getListaActual(p){
+  if(!p) return [];
+  return dashListType === 'indicadores' ? (p.indicadoresLista||[]) : (p.objetivosLista||[]);
+}
+
 function openObjectivesDashboard(){
   dashProjectId = null;
+  dashListType = null;
   dashObjectiveIndex = null;
   dashSeries = [];
   const dash = document.getElementById('objDashboard');
@@ -1874,7 +2095,7 @@ function openObjectivesDashboard(){
   const objSel = document.getElementById('dashObjectiveSelect');
   if(objSel) objSel.innerHTML = '<option value="">Selecciona un proyecto…</option>';
   const summaryEl = document.getElementById('dashSummary');
-  if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo para ver la evolución mensual.';
+  if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo/indicador para ver la evolución mensual.';
   const tableEl = document.getElementById('dashSeriesTable');
   if(tableEl) tableEl.innerHTML = '';
   const chartEl = document.getElementById('dashChart');
@@ -1891,19 +2112,21 @@ function closeObjectivesDashboard(){
 function populateDashboardProjects(){
   const sel = document.getElementById('dashProjectSelect');
   if(!sel) return;
-  const projectsWithObjectives = proyectos.filter(p => (p.objetivosLista||[]).length > 0);
-  sel.innerHTML = '<option value="">Selecciona un proyecto…</option>' + projectsWithObjectives.map(p => `<option value="${p.id}">${escapeHtml(p.nombre)}</option>`).join('');
+  const projectsWithItems = proyectos.filter(p => (p.objetivosLista||[]).length > 0 || (p.indicadoresLista||[]).length > 0);
+  sel.innerHTML = '<option value="">Selecciona un proyecto…</option>' + projectsWithItems.map(p => `<option value="${p.id}">${escapeHtml(p.nombre)}</option>`).join('');
 }
 
 function onDashProjectChange(){
   const sel = document.getElementById('dashProjectSelect');
   dashProjectId = sel.value || null;
+  dashListType = null;
+  dashObjectiveIndex = null;
   const objSel = document.getElementById('dashObjectiveSelect');
   const summaryEl = document.getElementById('dashSummary');
   const tableEl = document.getElementById('dashSeriesTable');
   if(!dashProjectId){
     if(objSel) objSel.innerHTML = '<option value="">Selecciona un proyecto…</option>';
-    if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo para ver la evolución mensual.';
+    if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo/indicador para ver la evolución mensual.';
     if(tableEl) tableEl.innerHTML = '';
     const chartEl = document.getElementById('dashChart');
     if(chartEl) chartEl.innerHTML = '';
@@ -1911,29 +2134,41 @@ function onDashProjectChange(){
   }
   const p = proyectos.find(x=>x.id===dashProjectId);
   const objetivos = p ? (p.objetivosLista||[]) : [];
+  const indicadores = p ? (p.indicadoresLista||[]) : [];
   if(!objSel) return;
-  if(objetivos.length === 0){
-    objSel.innerHTML = '<option value="">Este proyecto no tiene objetivos definidos.</option>';
-    if(summaryEl) summaryEl.textContent = 'Este proyecto no tiene objetivos para seguimiento mensual.';
+  if(objetivos.length === 0 && indicadores.length === 0){
+    objSel.innerHTML = '<option value="">Este proyecto no tiene objetivos ni indicadores.</option>';
+    if(summaryEl) summaryEl.textContent = 'Este proyecto no tiene objetivos ni indicadores para seguimiento mensual.';
     if(tableEl) tableEl.innerHTML = '';
     return;
   }
-  objSel.innerHTML = '<option value="">Selecciona un objetivo…</option>' + objetivos.map((o,i)=>`<option value="${i}">${escapeHtml(o.texto.slice(0,80))}${o.texto.length>80?'…':''}</option>`).join('');
-  if(summaryEl) summaryEl.textContent = 'Selecciona el objetivo que quieres seguir mensualmente.';
+  const optsObjetivos = objetivos.map((o,i)=>`<option value="obj:${i}">${escapeHtml(o.texto.slice(0,80))}${o.texto.length>80?'…':''}</option>`).join('');
+  const optsIndicadores = indicadores.map((o,i)=>`<option value="ind:${i}">${escapeHtml(o.texto.slice(0,80))}${o.texto.length>80?'…':''}</option>`).join('');
+  objSel.innerHTML = '<option value="">Selecciona un objetivo o indicador…</option>'
+    + (objetivos.length ? `<optgroup label="Objetivos">${optsObjetivos}</optgroup>` : '')
+    + (indicadores.length ? `<optgroup label="Indicadores de publicidad/promoción">${optsIndicadores}</optgroup>` : '');
+  if(summaryEl) summaryEl.textContent = 'Selecciona el objetivo o indicador que quieres seguir mensualmente.';
   if(tableEl) tableEl.innerHTML = '';
 }
 
 function onDashObjectiveChange(){
   const sel = document.getElementById('dashObjectiveSelect');
   const val = sel.value;
-  dashObjectiveIndex = val === '' ? null : parseInt(val, 10);
+  if(val === ''){
+    dashListType = null;
+    dashObjectiveIndex = null;
+  } else {
+    const [tipo, idx] = val.split(':');
+    dashListType = tipo === 'ind' ? 'indicadores' : 'objetivos';
+    dashObjectiveIndex = parseInt(idx, 10);
+  }
   loadDashObjective();
 }
 
 function dashCurrentTarget(){
   if(dashProjectId === null || dashObjectiveIndex === null) return null;
   const p = proyectos.find(x=>x.id===dashProjectId);
-  const obj = p ? (p.objetivosLista||[])[dashObjectiveIndex] : null;
+  const obj = p ? getListaActual(p)[dashObjectiveIndex] : null;
   return obj ? extraerMetaObjetivo(obj.texto) : null;
 }
 
@@ -1951,7 +2186,7 @@ function loadDashObjective(){
   const summaryEl = document.getElementById('dashSummary');
   const tableEl = document.getElementById('dashSeriesTable');
   if(dashProjectId === null || dashObjectiveIndex === null){
-    if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo para ver la evolución mensual.';
+    if(summaryEl) summaryEl.textContent = 'Selecciona proyecto y objetivo/indicador para ver la evolución mensual.';
     if(tableEl) tableEl.innerHTML = '';
     renderDashChart();
     return;
@@ -1963,9 +2198,9 @@ function loadDashObjective(){
     renderDashChart();
     return;
   }
-  const obj = (p.objetivosLista||[])[dashObjectiveIndex];
+  const obj = getListaActual(p)[dashObjectiveIndex];
   if(!obj){
-    if(summaryEl) summaryEl.textContent = 'No se encontró el objetivo seleccionado.';
+    if(summaryEl) summaryEl.textContent = 'No se encontró el objetivo o indicador seleccionado.';
     if(tableEl) tableEl.innerHTML = '';
     renderDashChart();
     return;
@@ -2031,17 +2266,17 @@ document.getElementById('dashAddMonth').addEventListener('click', ()=>{
 
 document.getElementById('dashSave').addEventListener('click', async ()=>{
   if(dashProjectId === null || dashObjectiveIndex === null){
-    showToast('Selecciona proyecto y objetivo');
+    showToast('Selecciona proyecto y objetivo/indicador');
     return;
   }
   const pIdx = proyectos.findIndex(x=>x.id===dashProjectId);
   if(pIdx === -1){ showToast('No se encontró el proyecto seleccionado'); return; }
-  const objetivos = proyectos[pIdx].objetivosLista || [];
-  if(!objetivos[dashObjectiveIndex]){ showToast('No se encontró el objetivo seleccionado'); return; }
-  const objetivosAnteriores = objetivos[dashObjectiveIndex].series;
-  const completadoAnterior = objetivos[dashObjectiveIndex].completado;
-  objetivos[dashObjectiveIndex].series = dashSeries.map(s=>({mes:s.mes, valor:Number(s.valor)||0}));
-  objetivos[dashObjectiveIndex].completado = calcularCompletadoObjetivo(objetivos[dashObjectiveIndex]);
+  const lista = getListaActual(proyectos[pIdx]);
+  if(!lista[dashObjectiveIndex]){ showToast('No se encontró el objetivo o indicador seleccionado'); return; }
+  const anteriorSeries = lista[dashObjectiveIndex].series;
+  const completadoAnterior = lista[dashObjectiveIndex].completado;
+  lista[dashObjectiveIndex].series = dashSeries.map(s=>({mes:s.mes, valor:Number(s.valor)||0}));
+  lista[dashObjectiveIndex].completado = calcularCompletadoObjetivo(lista[dashObjectiveIndex]);
   try{
     await graphActualizarProyecto(proyectos[pIdx]);
     showToast('Evolución mensual guardada');
@@ -2049,8 +2284,8 @@ document.getElementById('dashSave').addEventListener('click', async ()=>{
     render();
   }catch(e){
     console.error(e);
-    objetivos[dashObjectiveIndex].series = objetivosAnteriores;
-    objetivos[dashObjectiveIndex].completado = completadoAnterior;
+    lista[dashObjectiveIndex].series = anteriorSeries;
+    lista[dashObjectiveIndex].completado = completadoAnterior;
     showToast('Error al guardar evolución: ' + (e && e.message ? e.message : e));
   }
 });
