@@ -443,6 +443,7 @@
       <button class="btn btn-ghost" id="btnExportJson">Guardar copia</button>
       <button class="btn btn-ghost" id="btnImportJson">Cargar copia</button>
       <input type="file" id="fileImportJson" accept="application/json" style="display:none;">
+      <button class="btn btn-primary" id="btnAnadir2027" style="display:none;">+ Añadir proyectos 2027</button>
       <button class="btn btn-primary" id="btnNew">+ Nuevo proyecto</button>
       <button class="btn btn-ghost" id="btnObjectivesDashboard">Cuadro mensual objetivos e indicadores</button>
       <button class="btn btn-ghost" id="btnSignOut" style="display:none;">Cerrar sesión</button>
@@ -470,6 +471,9 @@
       <div class="search-box">
         <input type="text" id="searchInput" placeholder="Buscar proyecto o financiador…">
       </div>
+      <select class="filter" id="filterAnio" title="Año de los proyectos">
+        <option value="">Todos los años</option>
+      </select>
       <select class="filter" id="filterEstado">
         <option value="">Todos los estados</option>
         <option value="azul">Aprobado</option>
@@ -504,11 +508,11 @@
       </div>
       <div class="stat-card">
         <div class="num" id="kpiPorcentajeCompletado">0%</div>
-        <div class="lbl">% global completado</div>
+        <div class="lbl">% medio de consecución</div>
       </div>
       <div class="stat-card">
         <div class="num" id="kpiProyectosRiesgo">0</div>
-        <div class="lbl">Proyectos en riesgo (&lt;50% objetivos)</div>
+        <div class="lbl">Proyectos en riesgo (&lt;50% de consecución)</div>
       </div>
     </div>
 
@@ -537,11 +541,11 @@
       </div>
       <div class="stat-card">
         <div class="num" id="kpiPorcentajeCompletadoIndicadores">0%</div>
-        <div class="lbl">% global completado</div>
+        <div class="lbl">% medio de consecución</div>
       </div>
       <div class="stat-card">
         <div class="num" id="kpiProyectosRiesgoIndicadores">0</div>
-        <div class="lbl">Proyectos en riesgo (&lt;50% indicadores)</div>
+        <div class="lbl">Proyectos en riesgo (&lt;50% de consecución)</div>
       </div>
     </div>
 
@@ -596,6 +600,13 @@
         <label>Área / equipo</label>
         <input type="text" id="f_area" placeholder="Ej. Olga (Sofía)">
       </div>
+    </div>
+
+    <div class="field">
+      <label>Año del proyecto (para el selector de año de la pantalla principal)</label>
+      <select id="f_anio">
+        <option value="">Automático (año de la fecha de fin)</option><option value="2024">2024</option><option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option>
+      </select>
     </div>
 
     <div class="field">
@@ -1108,6 +1119,34 @@ function calcularCompletadoObjetivo(o){
 // eliminadas de la ficha) y crea la lista de indicadores si un proyecto no la tiene
 // todavía. Corrige en SharePoint cualquier proyecto cuyos datos guardados no
 // coincidan con esto, para que el ranking y las estadísticas estén siempre al día.
+// Objetivos que en realidad son indicadores de publicidad/promoción: se pasan de un apartado a otro
+// conservando su evolución mensual. Es idempotente: una vez movidos, no vuelve a hacer nada.
+const OBJETIVOS_A_INDICADORES = [
+  { proyecto: 'PAI – Servicio Autoempleo Incorpora', patron: 'importe de microcreditos concedidos' }
+];
+
+function textoNormalizado(s){
+  return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function moverObjetivosAIndicadores(p){
+  let movidos = 0;
+  OBJETIVOS_A_INDICADORES.forEach(m=>{
+    if(normalizarNombreProyecto(p.nombre) !== normalizarNombreProyecto(m.proyecto)) return;
+    if(!Array.isArray(p.objetivosLista) || !Array.isArray(p.indicadoresLista)) return;
+    for(let i = p.objetivosLista.length - 1; i >= 0; i--){
+      const o = p.objetivosLista[i];
+      if(!textoNormalizado(o.texto).includes(m.patron)) continue;
+      const yaEsta = p.indicadoresLista.some(x => textoNormalizado(x.texto).includes(m.patron));
+      if(yaEsta) continue;
+      p.objetivosLista.splice(i, 1);
+      p.indicadoresLista.push(o);
+      movidos++;
+    }
+  });
+  return movidos;
+}
+
 async function recalcularYCorregirCompletados(){
   for(const p of proyectos){
     let cambios = false;
@@ -1116,6 +1155,7 @@ async function recalcularYCorregirCompletados(){
     if('formaciones' in p){ delete p.formaciones; cambios = true; }
     if(!Array.isArray(p.indicadoresLista)){ p.indicadoresLista = []; cambios = true; }
     if(!p.controlProyectos || typeof p.controlProyectos !== 'object'){ p.controlProyectos = nuevoControlProyectos(); cambios = true; }
+    if(moverObjetivosAIndicadores(p) > 0) cambios = true;
 
     (p.objetivosLista||[]).forEach(o=>{
       const valorCorrecto = calcularCompletadoObjetivo(o);
@@ -1137,6 +1177,7 @@ async function loadData(){
   try{
     proyectos = await graphObtenerTodosLosProyectos();
     await recalcularYCorregirCompletados();
+    actualizarBotonProyectosPendientes();
   }catch(e){
     console.error(e);
     showToast('Error al conectar con la lista de SharePoint: ' + (e && e.message ? e.message : e));
@@ -1147,11 +1188,42 @@ async function loadData(){
   render();
 }
 
+// Año de un proyecto: el indicado a mano en la ficha (p.anio) o, si no hay, el año de su fecha de fin.
+function anioProyecto(p){
+  const manual = parseInt(p && p.anio, 10);
+  if(manual >= 2000 && manual <= 2100) return manual;
+  const m = /^(\d{4})-/.exec((p && p.fecha) || '');
+  return m ? parseInt(m[1], 10) : null;
+}
+
+function aniosDisponibles(){
+  return [...new Set(proyectos.map(anioProyecto).filter(a=>a !== null))].sort((a,b)=>a-b);
+}
+
+// Rellena el desplegable de años con los que existen en los proyectos, conservando la selección si sigue siendo válida.
+function renderYearSelector(){
+  const sel = document.getElementById('filterAnio');
+  if(!sel) return;
+  const actual = sel.value;
+  const anios = aniosDisponibles();
+  sel.innerHTML = '<option value="">Todos los años</option>' + anios.map(a=>`<option value="${a}">Año ${a}</option>`).join('');
+  sel.value = anios.map(String).includes(actual) ? actual : '';
+}
+
+// Proyectos del año elegido en el selector (o todos si no hay año elegido).
+function proyectosDelAnioSeleccionado(){
+  const sel = document.getElementById('filterAnio');
+  const y = sel ? sel.value : '';
+  return y ? proyectos.filter(p=> String(anioProyecto(p)) === y) : proyectos;
+}
+
 function renderTabs(){
-  const funders = [...new Set(proyectos.map(p=>normalizeFunder(p.financiador)))].sort();
+  renderYearSelector();
+  const base = proyectosDelAnioSeleccionado();
+  const funders = [...new Set(base.map(p=>normalizeFunder(p.financiador)))].sort();
   if(!funders.includes(activeTab) && activeTab !== 'todos'){ activeTab = 'todos'; }
   const tabsEl = document.getElementById('tabs');
-  const countFor = (f) => f === 'todos' ? proyectos.length : proyectos.filter(p=>normalizeFunder(p.financiador)===f).length;
+  const countFor = (f) => f === 'todos' ? base.length : base.filter(p=>normalizeFunder(p.financiador)===f).length;
   const allTabs = ['todos', ...funders];
   tabsEl.innerHTML = allTabs.map(f => `
     <button class="tab-btn ${f===activeTab?'active':''}" data-tab="${escapeHtml(f)}">
@@ -1207,7 +1279,7 @@ function funderInitial(name){
 function proyectosFiltradosActuales(){
   const q = document.getElementById('searchInput').value.toLowerCase().trim();
   const estadoF = document.getElementById('filterEstado').value;
-  return proyectos.filter(p=>{
+  return proyectosDelAnioSeleccionado().filter(p=>{
     if(activeTab !== 'todos' && normalizeFunder(p.financiador) !== activeTab) return false;
     if(q && !(p.nombre.toLowerCase().includes(q) || (p.financiador||'').toLowerCase().includes(q))) return false;
     if(estadoF && p.estado !== estadoF) return false;
@@ -1215,36 +1287,66 @@ function proyectosFiltradosActuales(){
   });
 }
 
-function actualizarDashboardObjetivos(){
-  let totalObjetivos = 0;
-  let objetivosCompletados = 0;
-  let proyectosEnRiesgo = 0;
+// Progreso (0-100) de un objetivo o indicador: acumulado mensual / meta numérica del texto.
+// Lo que supera el 100% cuenta como 100%. Si el texto no trae una meta numérica, devuelve null (no se puede medir).
+function progresoObjetivo(o){
+  const meta = extraerMetaObjetivo(o && o.texto);
+  if(!meta) return null;
+  const total = Array.isArray(o.series) ? o.series.reduce((acc,s)=> acc + (Number(s.valor)||0), 0) : 0;
+  return Math.max(0, Math.min(100, (total / meta) * 100));
+}
 
+// Resume una lista de objetivos/indicadores: media de consecución de los que tienen meta numérica.
+// Si ninguno tiene meta, se usa el % de completados como alternativa.
+function resumenProgreso(lista){
+  lista = lista || [];
+  const tot = lista.length;
+  const done = lista.filter(o=>o.completado).length;
+  const pcts = lista.map(progresoObjetivo).filter(v=>v !== null);
+  const conMeta = pcts.length;
+  const media = conMeta ? pcts.reduce((a,b)=>a+b, 0) / conMeta : (tot ? (done / tot) * 100 : 0);
+  return { tot, done, conMeta, media };
+}
+
+// Porcentaje con coma decimal y un decimal como máximo (80,7%).
+function fmtPct(v){
+  return (Math.round(v * 10) / 10).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + '%';
+}
+
+function notaMediaHtml(r, plural){
+  if(r.tot === 0) return '';
+  if(r.conMeta === 0) return `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Sin metas numéricas: se muestra el % de ${plural} completados</div>`;
+  if(r.conMeta < r.tot) return `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Media calculada sobre ${r.conMeta} de ${r.tot} ${plural} con meta numérica</div>`;
+  return '';
+}
+
+// KPIs de un apartado ('objetivosLista' o 'indicadoresLista') sobre los proyectos filtrados.
+function calcularKpisProgreso(campo){
+  let total = 0, completados = 0, enRiesgo = 0;
+  const pcts = [];
   proyectosFiltradosActuales().forEach(p=>{
-    const objetivos = p.objetivosLista || [];
-    const tot = objetivos.length;
-    const done = objetivos.filter(o=>o.completado).length;
-    if(tot > 0){
-      totalObjetivos += tot;
-      objetivosCompletados += done;
-      const pct = done / tot;
-      if(p.estado !== 'gris' && pct < 0.5){
-        proyectosEnRiesgo++;
-      }
-    }
+    const lista = p[campo] || [];
+    if(lista.length === 0) return;
+    const r = resumenProgreso(lista);
+    total += r.tot;
+    completados += r.done;
+    lista.forEach(o=>{ const v = progresoObjetivo(o); if(v !== null) pcts.push(v); });
+    if(p.estado !== 'gris' && r.media < 50) enRiesgo++;
   });
+  const global = pcts.length ? pcts.reduce((a,b)=>a+b, 0) / pcts.length : (total ? (completados / total) * 100 : 0);
+  return { total, completados, global, enRiesgo };
+}
 
-  const pctGlobal = totalObjetivos ? Math.round((objetivosCompletados / totalObjetivos) * 100) : 0;
-
+function actualizarDashboardObjetivos(){
+  const k = calcularKpisProgreso('objetivosLista');
   const elTotal = document.getElementById('kpiTotalObjetivos');
   const elDone = document.getElementById('kpiObjetivosCompletados');
   const elPct = document.getElementById('kpiPorcentajeCompletado');
   const elRisk = document.getElementById('kpiProyectosRiesgo');
-
-  if(elTotal) elTotal.textContent = totalObjetivos;
-  if(elDone) elDone.textContent = objetivosCompletados;
-  if(elPct) elPct.textContent = pctGlobal + '%';
-  if(elRisk) elRisk.textContent = proyectosEnRiesgo;
+  if(elTotal) elTotal.textContent = k.total;
+  if(elDone) elDone.textContent = k.completados;
+  if(elPct) elPct.textContent = fmtPct(k.global);
+  if(elRisk) elRisk.textContent = k.enRiesgo;
 }
 
 function renderRankingObjetivos(){
@@ -1254,14 +1356,12 @@ function renderRankingObjetivos(){
   if(!cont || !countEl) return;
 
   const items = proyectosFiltradosActuales().map(p=>{
-    const objetivos = p.objetivosLista || [];
-    const tot = objetivos.length;
-    const done = objetivos.filter(o=>o.completado).length;
-    const pct = tot ? Math.round((done/tot)*100) : 0;
-    return {p, tot, done, pct};
+    const r = resumenProgreso(p.objetivosLista || []);
+    return {p, r, tot:r.tot, done:r.done, pct:r.media};
   }).filter(x=>x.tot>0).sort((a,b)=>{
+    if(b.pct !== a.pct) return b.pct - a.pct;
     if(b.done !== a.done) return b.done - a.done;
-    return b.pct - a.pct;
+    return a.p.nombre.localeCompare(b.p.nombre);
   });
 
   if(items.length === 0){
@@ -1283,7 +1383,8 @@ function renderRankingObjetivos(){
         </div>
         <div class="card-progress-wrap">
           <div class="card-progress-bar"><div class="card-progress-fill" style="width:${x.pct}%"></div></div>
-          <div class="card-progress-label"><span>${x.done}/${x.tot} objetivos</span><span>${x.pct}%</span></div>
+          <div class="card-progress-label"><span>${x.done}/${x.tot} objetivos completados</span><span>${fmtPct(x.pct)}</span></div>
+          ${notaMediaHtml(x.r, 'objetivos')}
         </div>
         <button class="btn btn-ghost btn-sm obj-evolucion-btn" data-id="${x.p.id}" style="margin-top:10px;">📈 Ver objetivos y evolución</button>
       </div>
@@ -1302,35 +1403,15 @@ function renderRankingObjetivos(){
 }
 
 function actualizarDashboardIndicadores(){
-  let totalIndicadores = 0;
-  let indicadoresCompletados = 0;
-  let proyectosEnRiesgo = 0;
-
-  proyectosFiltradosActuales().forEach(p=>{
-    const indicadores = p.indicadoresLista || [];
-    const tot = indicadores.length;
-    const done = indicadores.filter(o=>o.completado).length;
-    if(tot > 0){
-      totalIndicadores += tot;
-      indicadoresCompletados += done;
-      const pct = done / tot;
-      if(p.estado !== 'gris' && pct < 0.5){
-        proyectosEnRiesgo++;
-      }
-    }
-  });
-
-  const pctGlobal = totalIndicadores ? Math.round((indicadoresCompletados / totalIndicadores) * 100) : 0;
-
+  const k = calcularKpisProgreso('indicadoresLista');
   const elTotal = document.getElementById('kpiTotalIndicadores');
   const elDone = document.getElementById('kpiIndicadoresCompletados');
   const elPct = document.getElementById('kpiPorcentajeCompletadoIndicadores');
   const elRisk = document.getElementById('kpiProyectosRiesgoIndicadores');
-
-  if(elTotal) elTotal.textContent = totalIndicadores;
-  if(elDone) elDone.textContent = indicadoresCompletados;
-  if(elPct) elPct.textContent = pctGlobal + '%';
-  if(elRisk) elRisk.textContent = proyectosEnRiesgo;
+  if(elTotal) elTotal.textContent = k.total;
+  if(elDone) elDone.textContent = k.completados;
+  if(elPct) elPct.textContent = fmtPct(k.global);
+  if(elRisk) elRisk.textContent = k.enRiesgo;
 }
 
 function renderRankingIndicadores(){
@@ -1340,14 +1421,12 @@ function renderRankingIndicadores(){
   if(!cont || !countEl) return;
 
   const items = proyectosFiltradosActuales().map(p=>{
-    const indicadores = p.indicadoresLista || [];
-    const tot = indicadores.length;
-    const done = indicadores.filter(o=>o.completado).length;
-    const pct = tot ? Math.round((done/tot)*100) : 0;
-    return {p, tot, done, pct};
+    const r = resumenProgreso(p.indicadoresLista || []);
+    return {p, r, tot:r.tot, done:r.done, pct:r.media};
   }).filter(x=>x.tot>0).sort((a,b)=>{
+    if(b.pct !== a.pct) return b.pct - a.pct;
     if(b.done !== a.done) return b.done - a.done;
-    return b.pct - a.pct;
+    return a.p.nombre.localeCompare(b.p.nombre);
   });
 
   if(items.length === 0){
@@ -1369,7 +1448,8 @@ function renderRankingIndicadores(){
         </div>
         <div class="card-progress-wrap">
           <div class="card-progress-bar"><div class="card-progress-fill" style="width:${x.pct}%;background:var(--rosa);"></div></div>
-          <div class="card-progress-label"><span>${x.done}/${x.tot} indicadores</span><span>${x.pct}%</span></div>
+          <div class="card-progress-label"><span>${x.done}/${x.tot} indicadores completados</span><span>${fmtPct(x.pct)}</span></div>
+          ${notaMediaHtml(x.r, 'indicadores')}
         </div>
         <button class="btn btn-ghost btn-sm obj-evolucion-btn" data-id="${x.p.id}" style="margin-top:10px;">📈 Ver objetivos y evolución</button>
       </div>
@@ -1412,12 +1492,13 @@ function render(){
     });
   }
 
-  // stats (always global, not affected by tab/filter)
-  document.getElementById('statTotal').textContent = proyectos.filter(p=>p.estado!=='gris').length;
-  document.getElementById('statUrgent').textContent = proyectos.filter(p=>{
+  // stats generales: dependen solo del año elegido (no de la pestaña, búsqueda ni estado)
+  const delAnio = proyectosDelAnioSeleccionado();
+  document.getElementById('statTotal').textContent = delAnio.filter(p=>p.estado!=='gris').length;
+  document.getElementById('statUrgent').textContent = delAnio.filter(p=>{
     const d = daysUntil(p.fecha); return d !== null && d >= 0 && d <= 30 && p.estado !== 'gris';
   }).length;
-  document.getElementById('statFinalizados').textContent = proyectos.filter(p=>p.estado==='gris').length;
+  document.getElementById('statFinalizados').textContent = delAnio.filter(p=>p.estado==='gris').length;
   actualizarDashboardObjetivos();
   renderRankingObjetivos();
   actualizarDashboardIndicadores();
@@ -1430,20 +1511,20 @@ function cardHtml(p){
   const objList = p.objetivosLista || [];
   const objTotal = objList.length;
   const objDone = objList.filter(o=>o.completado).length;
-  const objPct = objTotal ? Math.round((objDone/objTotal)*100) : 0;
+  const objPct = resumenProgreso(objList).media;
   const progressHtml = objTotal ? `
     <div class="card-progress-wrap">
       <div class="card-progress-bar"><div class="card-progress-fill" style="width:${objPct}%;"></div></div>
-      <div class="card-progress-label"><span>${objDone}/${objTotal} objetivos</span><span>${objPct}%</span></div>
+      <div class="card-progress-label"><span>${objDone}/${objTotal} objetivos completados</span><span>${fmtPct(objPct)}</span></div>
     </div>` : '';
   const indList = p.indicadoresLista || [];
   const indTotal = indList.length;
   const indDone = indList.filter(o=>o.completado).length;
-  const indPct = indTotal ? Math.round((indDone/indTotal)*100) : 0;
+  const indPct = resumenProgreso(indList).media;
   const progressIndHtml = indTotal ? `
     <div class="card-progress-wrap">
       <div class="card-progress-bar"><div class="card-progress-fill" style="width:${indPct}%;background:var(--rosa);"></div></div>
-      <div class="card-progress-label"><span>${indDone}/${indTotal} indicadores</span><span>${indPct}%</span></div>
+      <div class="card-progress-label"><span>${indDone}/${indTotal} indicadores completados</span><span>${fmtPct(indPct)}</span></div>
     </div>` : '';
   return `
   <div class="card estado-${p.estado}" data-id="${p.id}">
@@ -1482,6 +1563,7 @@ function openDrawer(id){
   document.getElementById('f_colectivo').value = p ? (p.colectivo || '') : '';
   document.getElementById('f_fecha').value = p ? p.fecha : '';
   document.getElementById('f_area').value = p ? p.area : '';
+  document.getElementById('f_anio').value = (p && p.anio) ? String(p.anio) : '';
   document.getElementById('f_hace').value = p ? p.hace : '';
   document.getElementById('f_revisa').value = p ? p.revisa : '';
   document.getElementById('f_observaciones').value = p ? p.observaciones : '';
@@ -1555,6 +1637,15 @@ function renderListaObjetivosSoloLectura(lista){
   }).join('');
 }
 
+function lineaResumenProgreso(lista, plural){
+  if(!lista.length) return '';
+  const r = resumenProgreso(lista);
+  const detalle = r.conMeta
+    ? `media de ${r.conMeta} de ${r.tot} ${plural} con meta numérica; lo que supera el 100% cuenta como 100%`
+    : `sin metas numéricas: se muestra el % de ${plural} completados`;
+  return `<div class="projobj-meta" style="margin:0 0 10px;"><strong>Consecución media: ${fmtPct(r.media)}</strong> · ${detalle}</div>`;
+}
+
 function renderProjectObjectivesBody(p){
   const body = document.getElementById('projDashBody');
   if(!body) return;
@@ -1569,12 +1660,12 @@ function renderProjectObjectivesBody(p){
   let html = '';
   html += `<div class="section-title"><span>Objetivos</span></div>`;
   html += objetivos.length
-    ? renderListaObjetivosSoloLectura(objetivos)
+    ? lineaResumenProgreso(objetivos, 'objetivos') + renderListaObjetivosSoloLectura(objetivos)
     : '<div style="font-size:12.5px;color:var(--muted);padding:2px 2px 16px;">Este proyecto no tiene objetivos definidos.</div>';
 
   html += `<div class="section-title"><span>Indicadores de publicidad/promoción</span></div>`;
   html += indicadores.length
-    ? renderListaObjetivosSoloLectura(indicadores)
+    ? lineaResumenProgreso(indicadores, 'indicadores') + renderListaObjetivosSoloLectura(indicadores)
     : '<div style="font-size:12.5px;color:var(--muted);padding:2px 2px 16px;">Este proyecto no tiene indicadores definidos.</div>';
 
   body.innerHTML = html;
@@ -1627,8 +1718,11 @@ function extraerMetaObjetivo(texto){
   if(!texto) return null;
   const idx = texto.indexOf(':');
   const texto2 = idx !== -1 ? texto.slice(idx+1) : texto;
-  const m = texto2.match(/(\d+)/);
-  return m ? parseInt(m[1],10) : null;
+  // Admite miles con punto (30.000) y decimales con coma (2,5), como se escriben en español.
+  const m = texto2.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/);
+  if(!m) return null;
+  const n = parseFloat(m[0].replace(/\./g, '').replace(',', '.'));
+  return isNaN(n) ? null : n;
 }
 
 // Calcula el porcentaje de cumplimiento (acumulado/meta), redondeado al entero más próximo.
@@ -1707,7 +1801,7 @@ function buildRankingChartSVG(items){
     rows += `<text x="0" y="${(y+rowH*0.65).toFixed(1)}" font-size="11" fill="#6B6258" font-family="Manrope, sans-serif">${escapeHtml(nombreCorto)}</text>
       <rect x="${labelW}" y="${y}" width="${barMaxW}" height="${rowH-6}" rx="6" fill="#DDD1BD"></rect>
       <rect x="${labelW}" y="${y}" width="${barW}" height="${rowH-6}" rx="6" fill="${color}"></rect>
-      <text x="${(labelW+barMaxW+8).toFixed(1)}" y="${(y+rowH*0.65).toFixed(1)}" font-size="11" font-weight="800" fill="#2B2620" font-family="Manrope, sans-serif">${x.pct}%</text>`;
+      <text x="${(labelW+barMaxW+8).toFixed(1)}" y="${(y+rowH*0.65).toFixed(1)}" font-size="11" font-weight="800" fill="#2B2620" font-family="Manrope, sans-serif">${fmtPct(x.pct)}</text>`;
   });
   return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" xmlns="http://www.w3.org/2000/svg">${rows}</svg>`;
 }
@@ -1723,9 +1817,9 @@ function renderObjetivosList(){
 
   const total = currentObjetivos.length;
   const done = currentObjetivos.filter(o=>o.completado).length;
-  const pct = total ? Math.round((done/total)*100) : 0;
+  const pct = resumenProgreso(currentObjetivos).media;
 
-  document.getElementById('objPct').textContent = pct + '%';
+  document.getElementById('objPct').textContent = fmtPct(pct);
   document.getElementById('objCnt').textContent = `${done} de ${total} completados`;
   document.getElementById('objProgressFill').style.width = pct + '%';
 
@@ -1826,9 +1920,9 @@ function renderIndicadoresList(){
 
   const total = currentIndicadores.length;
   const done = currentIndicadores.filter(o=>o.completado).length;
-  const pct = total ? Math.round((done/total)*100) : 0;
+  const pct = resumenProgreso(currentIndicadores).media;
 
-  document.getElementById('indPct').textContent = pct + '%';
+  document.getElementById('indPct').textContent = fmtPct(pct);
   document.getElementById('indCnt').textContent = `${done} de ${total} completados`;
   document.getElementById('indProgressFill').style.width = pct + '%';
 
@@ -1953,6 +2047,7 @@ document.getElementById('btnSave').addEventListener('click', async ()=>{
     colectivo: document.getElementById('f_colectivo').value.trim(),
     fecha: document.getElementById('f_fecha').value,
     area: document.getElementById('f_area').value.trim(),
+    anio: document.getElementById('f_anio').value ? parseInt(document.getElementById('f_anio').value, 10) : null,
     hace: document.getElementById('f_hace').value.trim(),
     revisa: document.getElementById('f_revisa').value.trim(),
     estado: currentEstado,
@@ -2014,14 +2109,116 @@ function showToast(msg){
 document.getElementById('searchInput').addEventListener('input', render);
 document.getElementById('filterEstado').addEventListener('change', render);
 document.getElementById('sortBy').addEventListener('change', render);
+document.getElementById('filterAnio').addEventListener('change', ()=>{ renderTabs(); render(); });
+
+// ============================================================
+// Proyectos que continúan en 2027 (según el listado de control de acciones)
+// Se añaden con un botón, solo los que aún no existan, sin tocar ni borrar nada de lo ya guardado.
+// ============================================================
+const PROYECTOS_PENDIENTES_2027 = [
+  {
+    nombre: 'Afedes Lucha (2026-2027)',
+    aliases: ['Afedes Lucha 2027', 'Afedes Lucha (2027)'],
+    financiador: 'Proyecto Afedes Lucha, financiado por la Dirección General de Servicios Sociales e Inmigración del Gobierno de Canarias. Subvención y periodo de ejecución (01/11/2026 – 31/10/2027) pendientes de confirmar.',
+    fecha: '2027-10-31', hace: 'Amanda', revisa: 'Olga', estado: 'azul',
+    copiarDe: { nombre: 'Afedes Lucha', campos: ['area','objetivo','colectivo'] }
+  },
+  {
+    nombre: 'Afedes Joven Impulsa',
+    aliases: [],
+    financiador: 'Dirección General de Juventud del Gobierno de Canarias y cofinanciado por el Fondo Social Europeo Plus.',
+    fecha: '2027-12-28', hace: '', revisa: 'José', estado: 'azul',
+    copiarDe: { nombre: 'Afedes Joven en Acción', campos: ['area'] }
+  },
+  {
+    nombre: 'Proinfancia (2026-2027)',
+    aliases: ['Proinfancia 2027', 'Proinfancia (2027)', 'CaixaProinfancia 26/27'],
+    financiador: 'Fundación “la Caixa”. Coordinado por Fundación ECCA Social.',
+    fecha: '2027-09-30', hace: 'Sandra', revisa: 'Sofi', estado: 'azul',
+    observaciones: 'Fin servicio: 30/07/2027',
+    copiarDe: { nombre: 'Proinfancia', campos: ['area','objetivo','colectivo'] }
+  },
+  {
+    nombre: 'Afedes puentes al empleo',
+    aliases: ['Puentes al empleo'],
+    financiador: 'Servicio Público de Empleo Estatal del Ministerio de Trabajo y Economía Social y Servicio Canario de Empleo del Gobierno de Canarias.',
+    fecha: '2027-10-28', hace: 'Edelin', revisa: 'Sofi', estado: 'rosa',
+    copiarDe: { nombre: 'Creando Futuro con Afedes', campos: ['area'] }
+  }
+];
+
+function normalizarNombreProyecto(s){
+  return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+// Devuelve los proyectos de la lista anterior que todavía no existen (por nombre o alias).
+function proyectosSeedPendientes(){
+  const existentes = new Set(proyectos.map(p => normalizarNombreProyecto(p.nombre)));
+  return PROYECTOS_PENDIENTES_2027.filter(s => {
+    const nombres = [s.nombre, ...(s.aliases || [])].map(normalizarNombreProyecto);
+    return !nombres.some(n => existentes.has(n));
+  });
+}
+
+function construirProyectoDesdeSeed(s){
+  const base = {
+    nombre: s.nombre, cartel: '', financiador: s.financiador, objetivo: '', colectivo: '',
+    fecha: s.fecha, area: '', hace: s.hace || '', revisa: s.revisa || '',
+    estado: s.estado || 'azul', observaciones: s.observaciones || '',
+    objetivosLista: [], indicadoresLista: [],
+    controlProyectos: { ...nuevoControlProyectos(), hace: s.hace || '', revisa: s.revisa || '' }
+  };
+  if(s.copiarDe){
+    const clave = normalizarNombreProyecto(s.copiarDe.nombre);
+    const origen = proyectos.find(p => normalizarNombreProyecto(p.nombre) === clave);
+    if(origen){ (s.copiarDe.campos || []).forEach(c => { if(origen[c]) base[c] = origen[c]; }); }
+  }
+  return base;
+}
+
+function actualizarBotonProyectosPendientes(){
+  const btn = document.getElementById('btnAnadir2027');
+  if(!btn) return;
+  const n = proyectosSeedPendientes().length;
+  btn.style.display = n > 0 ? 'inline-flex' : 'none';
+  btn.textContent = `+ Añadir proyectos 2027 (${n})`;
+}
+
+async function anadirProyectosPendientes(){
+  try{
+    // Se vuelve a leer la lista compartida justo antes, para no duplicar nada si otra persona ya los añadió.
+    proyectos = await graphObtenerTodosLosProyectos();
+    const pendientes = proyectosSeedPendientes();
+    if(pendientes.length === 0){
+      showToast('Los proyectos 2027 ya están todos en la lista');
+      renderTabs(); render(); actualizarBotonProyectosPendientes();
+      return;
+    }
+    const detalle = pendientes.map(s => `• ${s.nombre} (fin ${s.fecha.split('-').reverse().join('/')})`).join('\n');
+    if(!confirm(`Se van a añadir ${pendientes.length} proyectos nuevos a la lista compartida (los verá todo el equipo):\n\n${detalle}\n\nNo se modifica ni se borra ningún proyecto existente. ¿Continuar?`)) return;
+    showToast('Añadiendo proyectos 2027…');
+    for(const s of pendientes){
+      const creado = await graphCrearProyecto(construirProyectoDesdeSeed(s));
+      proyectos.push(creado);
+    }
+    renderTabs(); render(); actualizarBotonProyectosPendientes();
+    showToast(`${pendientes.length} proyectos 2027 añadidos`);
+  }catch(e){
+    console.error(e);
+    showToast('No se pudieron añadir los proyectos: ' + (e && e.message ? e.message : e));
+    try{ renderTabs(); render(); actualizarBotonProyectosPendientes(); }catch(e2){}
+  }
+}
+document.getElementById('btnAnadir2027').addEventListener('click', anadirProyectosPendientes);
+
 
 document.getElementById('btnExport').addEventListener('click', ()=>{
-  const headers = ['Proyecto','Financiador','Objetivo','Colectivo','Fecha fin','Área','Hace','Revisa','Estado','Observaciones','Objetivos completados','Indicadores completados'];
+  const headers = ['Proyecto','Año','Financiador','Objetivo','Colectivo','Fecha fin','Área','Hace','Revisa','Estado','Observaciones','Objetivos completados','Indicadores completados'];
   const rows = proyectos.map(p=>{
     const obj = p.objetivosLista||[];
     const ind = p.indicadoresLista||[];
     return [
-      p.nombre, p.financiador, p.objetivo, p.colectivo, p.fecha, p.area, p.hace, p.revisa, estadoLabel(p.estado), p.observaciones,
+      p.nombre, anioProyecto(p), p.financiador, p.objetivo, p.colectivo, p.fecha, p.area, p.hace, p.revisa, estadoLabel(p.estado), p.observaciones,
       obj.length ? `${obj.filter(o=>o.completado).length}/${obj.length}` : '',
       ind.length ? `${ind.filter(o=>o.completado).length}/${ind.length}` : ''
     ];
@@ -2113,7 +2310,7 @@ function populateDashboardProjects(){
   const sel = document.getElementById('dashProjectSelect');
   if(!sel) return;
   const projectsWithItems = proyectos.filter(p => (p.objetivosLista||[]).length > 0 || (p.indicadoresLista||[]).length > 0);
-  sel.innerHTML = '<option value="">Selecciona un proyecto…</option>' + projectsWithItems.map(p => `<option value="${p.id}">${escapeHtml(p.nombre)}</option>`).join('');
+  sel.innerHTML = '<option value="">Selecciona un proyecto…</option>' + projectsWithItems.map(p => { const a = anioProyecto(p); return `<option value="${p.id}">${escapeHtml(p.nombre)}${a ? ' · ' + a : ''}</option>`; }).join('');
 }
 
 function onDashProjectChange(){
@@ -2312,4 +2509,3 @@ inicializarAutenticacion();
 </script>
 </body>
 </html>
-  
