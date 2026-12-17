@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Horarios del personal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#eceef1);--mute:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d2d4d8,#2f3236);--acc:#ff4f00;--acc2:light-dark(#c43c00,#ff7a3d);--bad:light-dark(#b3261e,#ff7b72);--ok:light-dark(#2e7d32,#7fd18a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{white-space:nowrap;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.acc{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.scroll{overflow-x:auto}
+.wrap{max-width:1400px;margin:0 auto;padding:0 16px}
+.mute{color:var(--mute)}
+[hidden]{display:none!important}
+body.ro .ed-only{display:none!important}
+@media print{.top .wk .btn,.top input,.tabs,.bar,.navrow,#alerts,.cols,.add,.legend+div,#toast,.robanner{display:none!important}.top{background:none;color:#000;padding:0}.top .wrap{display:block}.grid{min-width:0;font-size:11px}.chip{font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.scroll{overflow:visible}body{background:#fff}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--ink);color:var(--bg);padding:20px 0 0}
+.top .wrap{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.02em}
+.top p{margin:4px 0 0;opacity:.7;font-size:14px}
+.wk{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wk .btn{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
+.wk b{font-size:clamp(18px,2.2vw,24px);font-weight:600;min-width:12ch}
+.wk input{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent);color-scheme:dark}
+:root[data-theme=dark] .wk input{color-scheme:light}
+.tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+.tabs button{border:0;background:transparent;color:var(--bg);opacity:.65;padding:12px 16px;min-height:44px;border-radius:8px 8px 0 0;font-weight:500;white-space:nowrap}
+.tabs button[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
+.stat{font-size:13px;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
+.stat.warn{background:var(--acc);color:#fff}
+</style>
+<style>
+.navrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid color-mix(in srgb,var(--bg) 18%,transparent)}
+.navrow a{color:var(--bg);opacity:.8}
+.navrow .who{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.navrow button{background:transparent;color:var(--bg);border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);border-radius:8px;min-height:36px;padding:0 12px}
+.gate{position:fixed;inset:0;z-index:80;background:var(--ink);color:var(--bg);display:grid;place-items:center;padding:24px;text-align:center}
+.gate h1{font-size:clamp(32px,5vw,52px);margin-bottom:10px}
+.gate p{opacity:.75;max-width:46ch;margin:0 auto 24px}
+.gate .btn{background:var(--acc);color:#fff;border-color:var(--acc);font-size:17px;padding:0 24px}
+.gate .err{background:#fff2;border-radius:10px;padding:10px 14px;margin-top:18px;max-width:60ch;font-size:14px;text-align:left;white-space:pre-wrap}
+.robanner{background:color-mix(in srgb,var(--acc) 14%,var(--card));border:1px solid var(--acc);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:15px}
+</style>
+<div class="gate" id="gate"><div><h1>Horarios del personal</h1><p>Inicia sesión con tu cuenta de Microsoft 365 de AFEDES para ver el cuadrante.</p><button class="btn" id="signin">Iniciar sesión con Microsoft 365</button><p id="gatewait" hidden style="margin-top:18px">Conectando con SharePoint…</p><div class="err" id="gateerr" hidden></div></div></div>
+<header class="top"><div class="wrap navrow"><a href="../">← Panel de proyectos</a><div class="who"><span id="user"></span><button id="signout" hidden>Cerrar sesión</button></div></div><div class="wrap">
+ <div><h1>Horarios del personal</h1><p>AFEDES · cuadrante semanal <span id="stat" class="stat">Conectando…</span></p></div>
+ <div class="wk"><button class="btn" id="prev" aria-label="Semana anterior">‹</button><b id="wklabel">Semana</b><button class="btn" id="next" aria-label="Semana siguiente">›</button><button class="btn" id="today">Esta semana</button><input type="date" id="jump" aria-label="Ir a una fecha"></div>
+</div>
+<div class="wrap"><nav class="tabs" id="tabs"><button data-v="semana">Cuadrante</button><button data-v="ubicaciones">Ubicaciones y cobertura</button><button data-v="resumen">Resumen y envío</button><button data-v="ajustes">Ajustes</button></nav></div>
+</header>
+
+<style>
+main.wrap{padding:20px 16px 60px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.bar .sp{flex:1}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.panel h2{font-size:20px;margin-bottom:10px}
+.grid{border-collapse:separate;border-spacing:0;width:100%;min-width:1080px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.grid th,.grid td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top;padding:8px;text-align:left}
+.grid thead th{font-size:13px;font-weight:500;color:var(--mute);background:color-mix(in srgb,var(--bg) 50%,var(--card))}
+.grid thead th b{display:block;font-size:22px;color:var(--ink);font-weight:600;line-height:1.1}
+.grid thead th.today{box-shadow:inset 0 -4px var(--acc)}
+.grid th.pn{width:130px;font-weight:600;position:sticky;left:0;background:var(--card);z-index:1}
+.grid th.pn small,.grid td.tot small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.grid td{width:12%;min-height:90px}
+.grid td.tot{width:110px;font-weight:600;font-size:18px;white-space:nowrap}.grid td.tot small{white-space:normal}
+.grid td.tot small.bad{color:var(--bad)}.grid td.tot small.ok{color:var(--ok)}
+.cell{display:flex;flex-direction:column;gap:6px;min-height:84px}
+.chip{position:relative;display:block;width:100%;text-align:left;border:0;border-radius:7px;padding:6px 8px;background:var(--c);color:var(--k);font-size:13px;line-height:1.3}
+.chip b{display:block;font-size:14px}
+.chip span{display:block}
+.chip.w{outline:2px solid var(--bad);outline-offset:1px}
+.chip i.w{position:absolute;top:4px;right:6px;font-style:normal;font-weight:700;background:var(--bad);color:#fff;border-radius:99px;width:18px;height:18px;text-align:center;line-height:18px;font-size:12px}
+.add{margin-top:auto;border:1px dashed var(--line);background:transparent;border-radius:7px;min-height:32px;color:var(--mute);font-size:18px}
+.add:hover{border-color:var(--acc);color:var(--acc)}
+.libre{font-size:13px;color:var(--mute)}
+.dh{font-size:12px;color:var(--mute);text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:var(--c)}
+.alerts{border-left:4px solid var(--acc)}
+.alerts ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.alerts li button{border:0;background:none;text-align:left;padding:4px 0;color:inherit}
+.alerts li button b{color:var(--acc2)}
+.cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+textarea{width:100%;min-height:120px;resize:vertical}
+.loading{padding:40px;text-align:center;color:var(--mute)}
+</style>
+<main class="wrap">
+<section id="v-semana">
+ <div class="robanner" id="robanner" hidden>Estás en <b>modo consulta</b>: puedes ver el cuadrante y copiar horarios, pero no modificarlos.</div>
+ <div class="bar"><button class="btn pri ed-only" id="newT">+ Nuevo tramo</button><button class="btn ed-only" id="copyPrev">Copiar semana anterior</button><button class="btn ed-only" id="undo" disabled>Deshacer</button><button class="btn" id="reload">Actualizar</button><span class="sp"></span><span class="mute" id="synced" style="font-size:13px"></span><button class="btn" id="printW">Imprimir</button><button class="btn ed-only" id="clearW">Vaciar semana</button></div>
+ <div id="alerts"></div>
+ <div class="scroll" id="gridbox"><div class="loading">Cargando el cuadrante…</div></div>
+ <div class="legend" id="legend"></div>
+ <div class="cols" style="margin-top:16px">
+  <div class="panel"><h2>Notas de la semana</h2><p class="mute" style="margin:0 0 8px;font-size:14px">Horario de tienda, si hay formación, partidos de fútbol, traspasos de tareas…</p><textarea id="notas" class="notas" placeholder="Ej.: Tienda abierta sábado de 10:00 a 13:00 y de 16:30 a 19:30 si hay fútbol. Formación de 14:30 a 15:30 para todo el equipo."></textarea></div>
+  <div class="panel"><h2>Cómo se usa</h2><ol style="margin:0;padding-left:20px;font-size:14px" class="mute"><li>Marca en <b>Ubicaciones</b> qué sitios hay disponibles esta semana y en qué horario.</li><li>Pulsa <b>+</b> en la casilla de una persona y un día para añadir un tramo. Puedes repetirlo en varios días a la vez.</li><li>Revisa los avisos de arriba. En <b>Resumen</b> copias el horario de cada persona para enviárselo.</li></ol></div>
+ </div>
+</section>
+
+<style>
+.slotform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.slotform label,.ed label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:44px;border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--ink);font-size:14px}
+.days input{position:absolute;opacity:0;width:1px;height:1px}
+.days label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days label:has(input:focus-visible){outline:3px solid var(--acc)}
+.dayblk{margin-top:18px}
+.dayblk h3{font-size:18px;margin-bottom:8px;display:flex;gap:10px;align-items:baseline}
+.slot{display:grid;grid-template-columns:minmax(0,1.4fr) 120px minmax(0,2fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:6px}
+.slot .who{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:13px;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--ok) 18%,transparent)}
+.pill.no{background:var(--acc);color:#fff;font-weight:600}
+.slot .act{display:flex;gap:6px}
+.slot .act .btn{min-height:38px;padding:0 10px;font-size:14px}
+@media(max-width:700px){.slot{grid-template-columns:minmax(0,1fr) auto}.slot .who{grid-column:1/-1}}
+</style>
+<section id="v-ubicaciones" hidden>
+ <div class="panel ed-only"><h2>Disponibilidad de ubicaciones esta semana</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Añade los sitios que tenéis disponibles (mercadillos, ferias, sedes de limpieza…) con su horario. Si un tramo se sale de ese horario, el cuadrante avisa. Lo que quede sin nadie asignado aparece como «Sin cubrir».</p>
+  <form id="slotf" class="slotform">
+   <label>Ubicación<select id="s-u" required></select></label>
+   <label>Desde<input type="time" id="s-ini" step="300" required value="09:00"></label>
+   <label>Hasta<input type="time" id="s-fin" step="300" required value="14:00"></label>
+   <div style="grid-column:1/-1"><div class="mute" style="font-size:14px;margin-bottom:4px">Días</div><div class="days" id="s-days"></div></div>
+   <button class="btn pri" type="submit">Añadir disponibilidad</button>
+  </form>
+  <div class="bar" style="margin:14px 0 0"><button class="btn" id="loadHab">Cargar horarios habituales</button><button class="btn" id="copyPrevDisp">Copiar de la semana anterior</button><button class="btn" id="saveHab">Guardar esta semana como habitual</button></div>
+ </div>
+ <div id="slots"></div>
+</section>
+
+<style>
+.rtab{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rtab th,.rtab td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.rtab th{font-size:13px;font-weight:500;color:var(--mute)}
+.rtab td.n{font-variant-numeric:tabular-nums;font-weight:600}
+.stackbar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--line);min-width:120px}
+.stackbar i{display:block;height:100%;background:var(--c)}
+.bad{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+<section id="v-resumen" hidden>
+ <div class="bar"><h2 style="font-size:24px">Horas de la semana</h2><span class="sp"></span><button class="btn" id="copyTSV">Copiar para Excel</button><button class="btn" id="dlCSV">Descargar CSV</button></div>
+ <div id="rbox"></div>
+ <div class="panel" style="margin-top:16px"><h2>Horas por actividad</h2><div id="abox"></div></div>
+</section>
+
+<style>
+.cfg{display:grid;gap:16px}
+.cfgt{width:100%;border-collapse:collapse}
+.cfgt th{font-size:13px;color:var(--mute);font-weight:500;text-align:left;padding:4px 6px}
+.cfgt td{padding:4px 6px}
+.cfgt input[type=text],.cfgt input[type=number],.cfgt select{width:100%}
+.cfgt input[type=color]{width:52px;padding:2px}
+.cfgt input[type=checkbox]{width:22px;height:22px;min-height:0}
+.x{border:0;background:none;color:var(--bad);font-size:22px;min-width:44px;min-height:44px}
+.savebar{position:sticky;bottom:12px;display:flex;gap:8px;justify-content:flex-end;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px #0002}
+</style>
+<section id="v-ajustes" hidden><div class="cfg" id="cfgbox"></div></section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:50}
+.dlg{background:var(--card);border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:20px;box-shadow:0 20px 60px #0006}
+.dlg h2{font-size:22px;margin-bottom:14px}
+.ed{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ed .full{grid-column:1/-1}
+.ed select,.ed input{width:100%}
+.dlg .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;justify-content:flex-end}
+.dlg .acts .del{margin-right:auto;color:var(--bad)}
+.warnbox{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);border-radius:8px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+<div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt" id="dlg"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ============================================================
+   Horarios del personal · AFEDES
+   Datos en la lista de SharePoint "HorariosAFEDES" (sitio intranet),
+   con la misma conexión de Microsoft 365 que el Panel de proyectos.
+   Un elemento "config" (personal, actividades, ubicaciones, vehículos, propietarios)
+   y un elemento "semana-AAAA-MM-DD" por semana (notas, disponibilidad y tramos).
+   Quién puede editar lo decide SharePoint: con permiso de lectura, la app pasa a modo consulta.
+   ============================================================ */
+const M365={
+ tenant:'4e7a411a-5455-414e-985a-eb22f1070988',
+ clientId:'008f25be-1f29-4748-97f0-72a3e168f686',
+ host:'afedes.sharepoint.com',
+ sitePath:'intranet',
+ list:'HorariosAFEDES',
+ jsonCol:'DatosJSON',
+ scopes:['Sites.ReadWrite.All']
+};
+const GRAPH='https://graph.microsoft.com/v1.0';
+const msalApp=new msal.PublicClientApplication({
+ auth:{clientId:M365.clientId,authority:'https://login.microsoftonline.com/'+M365.tenant,redirectUri:location.origin+location.pathname.replace(/index\.html$/,'')},
+ cache:{cacheLocation:'localStorage',storeAuthStateInCookie:false}
+});
+
+const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'],DC=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fromKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const mm=t=>{if(!t||!/^\d{1,2}:\d{2}/.test(t))return null;const[h,m]=t.split(':').map(Number);return h*60+m};
+const dur=t=>{const a=mm(t.ini),b=mm(t.fin);return a!=null&&b!=null&&b>a?b-a:0};
+const hf=m=>{const s=m<0?'−':'';m=Math.abs(m);const h=Math.floor(m/60),r=m%60;return s+(r?`${h} h ${pad(r)}`:`${h} h`)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sid=s=>(s||'x').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,24)+'-'+Math.random().toString(36).slice(2,5);
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+const EMPTY_CFG={personas:[],actividades:[],ubicaciones:[],vehiculos:[],propietarios:[]};
+const S={user:'',cfg:clone(EMPTY_CFG),week:key(monday(new Date())),sem:{notas:'',disp:[]},tramos:{},wLoaded:false,undo:[],view:'semana',draft:null,dirty:false,canEdit:false,denied:false,busy:0,syncedAt:null,wSig:'',cSig:''};
+
+/* ---------- Microsoft Graph / SharePoint ---------- */
+async function token(){
+ const acc=msalApp.getActiveAccount();if(!acc)throw new Error('No hay ninguna sesión de Microsoft 365 iniciada.');
+ try{return (await msalApp.acquireTokenSilent({scopes:M365.scopes,account:acc})).accessToken}
+ catch(e){return (await msalApp.acquireTokenPopup({scopes:M365.scopes})).accessToken}
+}
+async function graph(path,opt={}){
+ const res=await fetch(path.startsWith('http')?path:GRAPH+path,{method:opt.method||'GET',headers:{Authorization:'Bearer '+await token(),'Content-Type':'application/json',...(opt.headers||{})},body:opt.body!==undefined?JSON.stringify(opt.body):undefined});
+ if(!res.ok){let d='';try{d=JSON.stringify(await res.json())}catch{}const e=new Error(`SharePoint respondió ${res.status}. ${d.slice(0,300)}`);e.status=res.status;throw e}
+ if(res.status===204)return null;const t=await res.text();return t?JSON.parse(t):null;
+}
+const SP={site:null,list:null,col:null};
+async function resolveList(){
+ if(SP.list)return;
+ const s=await graph(`/sites/${M365.host}:/${M365.sitePath}`);SP.site=s.id;
+ let l;try{l=await graph(`/sites/${SP.site}/lists/${encodeURIComponent(M365.list)}?$expand=columns`)}
+ catch(e){if(e.status===404)throw new Error(`No se encuentra la lista «${M365.list}» en la intranet de SharePoint, o tu cuenta no tiene acceso a ella.`);throw e}
+ SP.list=l.id;const c=(l.columns||[]).find(c=>c.displayName===M365.jsonCol);
+ if(!c)throw new Error(`La lista «${M365.list}» no tiene la columna «${M365.jsonCol}». Créala como «Varias líneas de texto» (texto sin formato).`);
+ SP.col=c.name;
+}
+const parse=s=>{try{return JSON.parse(s||'{}')}catch{return {}}};
+async function getItem(title){
+ await resolveList();
+ const t=title.replace(/'/g,"''");
+ const r=await graph(`/sites/${SP.site}/lists/${SP.list}/items?$expand=fields&$filter=fields/Title eq '${t}'&$top=5`,{headers:{Prefer:'HonorNonIndexedQueriesWarningMayFailRandomly'}});
+ const it=(r.value||[])[0];return it?{id:it.id,data:parse(it.fields?.[SP.col])}:null;
+}
+async function putItem(title,id,data){
+ const json=JSON.stringify(data);
+ if(json.length>60000)throw new Error('Esta semana tiene demasiados datos para un solo elemento de SharePoint. Reduce notas o tramos.');
+ if(id){await graph(`/sites/${SP.site}/lists/${SP.list}/items/${id}/fields`,{method:'PATCH',body:{[SP.col]:json}});return id}
+ const c=await graph(`/sites/${SP.site}/lists/${SP.list}/items`,{method:'POST',body:{fields:{Title:title,[SP.col]:json}}});return c.id;
+}
+async function allItems(){
+ await resolveList();let out=[],url=`/sites/${SP.site}/lists/${SP.list}/items?$expand=fields&$top=200`;
+ while(url){const r=await graph(url);out=out.concat(r.value||[]);url=r['@odata.nextLink']||null}
+ return out.map(it=>({id:it.id,title:it.fields?.Title,data:parse(it.fields?.[SP.col])}));
+}
+/* Lee lo último guardado, aplica el cambio y lo vuelve a guardar: así no se pisan los cambios de otra persona. */
+async function mutate(title,fn){
+ const it=await getItem(title);const data=it?it.data:{};fn(data);await putItem(title,it?.id,data);return data;
+}
+const wTitle=k=>'semana-'+k;
+
+/* ---------- carga de datos ---------- */
+function weekFrom(d){
+ S.sem={notas:d.notas||'',disp:d.disp||[]};
+ S.tramos=Object.fromEntries((d.tramos||[]).map(t=>[t.id,t]));
+}
+function cfgFrom(c){S.cfg={...clone(EMPTY_CFG),...(c||{})};computeRole()}
+function computeRole(){
+ const owners=(S.cfg.propietarios||[]).map(p=>String(p.email||'').trim().toLowerCase()).filter(Boolean);
+ S.canEdit=!S.denied&&(!owners.length||owners.includes(S.user.toLowerCase()));
+}
+let loadSeq=0;
+async function loadWeek(silent){
+ const seq=++loadSeq,k=S.week;
+ if(!silent){S.wLoaded=false;S.loadErr=null;render()}
+ try{
+  const it=await getItem(wTitle(k));if(seq!==loadSeq)return;
+  const d=it?it.data:{};const sig=JSON.stringify(d);
+  if(!silent||sig!==S.wSig){S.wSig=sig;weekFrom(d);S.wLoaded=true;S.syncedAt=new Date();render()}else{S.syncedAt=new Date();rSynced()}
+ }catch(e){if(seq!==loadSeq)return;S.wLoaded=true;S.loadErr=e.message;render()}
+}
+async function loadCfg(silent){
+ try{const it=await getItem('config');const d=it?it.data:null;const sig=JSON.stringify(d);
+  if(sig!==S.cSig){S.cSig=sig;cfgFrom(d);if(!S.dirty)S.draft=null;render()}}
+ catch(e){if(!silent)throw e}
+}
+
+/* ---------- cambios con deshacer ---------- */
+// op: {t:'tramo',id,next,prev} | {t:'field',k,next,prev} | {t:'cfg',next,prev}
+function applyOps(d,ops,dir){
+ d.tramos=d.tramos||[];
+ for(const o of ops){const v=o[dir];
+  if(o.t==='tramo'){const i=d.tramos.findIndex(x=>x.id===o.id);if(v){const val={...v,id:o.id};i>=0?d.tramos[i]=val:d.tramos.push(val)}else if(i>=0)d.tramos.splice(i,1)}
+  else if(o.t==='field')d[o.k]=clone(v);
+ }
+}
+async function commit(k,ops,dir){
+ const wk=ops.filter(o=>o.t!=='cfg'),cf=ops.find(o=>o.t==='cfg');
+ busy(1);
+ try{
+  if(wk.length){const d=await mutate(wTitle(k),d=>applyOps(d,wk,dir));if(k===S.week){S.wSig=JSON.stringify(d);weekFrom(d)}}
+  if(cf){const d=await mutate('config',d=>{Object.keys(d).forEach(x=>delete d[x]);Object.assign(d,clone(cf[dir]))});S.cSig=JSON.stringify(d);cfgFrom(d)}
+  S.syncedAt=new Date();return true;
+ }catch(e){writeErr(e);return false}
+ finally{busy(-1);render()}
+}
+async function apply(ops,label){
+ if(!ops.length)return;if(!S.canEdit){toast('Tu cuenta está en modo consulta');return}
+ // se muestra el cambio al momento y se guarda en SharePoint
+ if(ops.some(o=>o.t!=='cfg')){const d={notas:S.sem.notas,disp:clone(S.sem.disp),tramos:Object.values(S.tramos).map(clone)};applyOps(d,ops.filter(o=>o.t!=='cfg'),'next');weekFrom(d);render()}
+ const ok=await commit(S.week,ops,'next');
+ if(ok){S.undo.push({k:S.week,ops,label});if(S.undo.length>40)S.undo.shift();$('#undo').disabled=false;toast(label)}
+ else{S.wSig='';loadWeek(true)}
+}
+async function undo(){
+ const u=S.undo.pop();$('#undo').disabled=!S.undo.length;if(!u)return;
+ if(await commit(u.k,u.ops,'prev'))toast('Deshecho: '+u.label);
+}
+function writeErr(e){
+ console.error(e);
+ if(e.status===403||e.status===401){S.denied=true;computeRole();toast('Tu cuenta solo tiene permiso de lectura en SharePoint');}
+ else toast('No se ha podido guardar: '+e.message);
+}
+function busy(n){S.busy+=n;rSynced()}
+const strip=t=>{const o={...t};delete o.id;delete o.semana;return o};
+const fieldOp=(k,v)=>({t:'field',k,next:v,prev:clone(S.sem[k]??(k==='disp'?[]:''))});
+
+/* ---------- búsquedas ---------- */
+const by=(arr,id)=>(arr||[]).find(x=>x.id===id);
+const P=id=>by(S.cfg.personas,id),A=id=>by(S.cfg.actividades,id),U=id=>by(S.cfg.ubicaciones,id),V=id=>by(S.cfg.vehiculos,id);
+const nP=id=>P(id)?.nombre||'(persona eliminada)',nA=id=>A(id)?.nombre||'Sin actividad',nU=id=>U(id)?.nombre||'',nV=id=>V(id)?.nombre||'';
+const counts=t=>A(t.a)?.cuenta!==false;
+function txtColor(hex){const h=(hex||'#cccccc').replace('#','');const n=parseInt(h.length===3?h.replace(/./g,'$&$&'):h,16);const r=n>>16&255,g=n>>8&255,b=n&255;return (0.299*r+0.587*g+0.114*b)>150?'#111':'#fff'}
+const dayDate=d=>addDays(fromKey(S.week),d);
+const fdate=d=>dayDate(d).getDate();
+const weekLabel=()=>{const a=fromKey(S.week),b=addDays(a,6);return a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${MES[a.getMonth()]} ${a.getFullYear()}`:`${a.getDate()} ${MES[a.getMonth()].slice(0,3)} – ${b.getDate()} ${MES[b.getMonth()].slice(0,3)} ${b.getFullYear()}`};
+const tlist=()=>Object.values(S.tramos).sort((x,y)=>x.d-y.d||(mm(x.ini)??0)-(mm(y.ini)??0));
+function people(){const used=new Set(tlist().map(t=>t.p));const out=S.cfg.personas.filter(p=>p.activa!==false||used.has(p.id));used.forEach(id=>{if(!P(id))out.push({id,nombre:'(persona eliminada)'})});return out}
+
+/* ---------- avisos ---------- */
+function analyze(){
+ const T=tlist(),w={};const add=(id,m)=>(w[id]=w[id]||[]).push(m);
+ const ov=(x,y)=>mm(x.ini)<mm(y.fin)&&mm(y.ini)<mm(x.fin);
+ for(const t of T){if(!dur(t))add(t.id,'La hora de fin no es posterior a la de inicio')}
+ for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const a=T[i],b=T[j];if(a.d!==b.d||!dur(a)||!dur(b)||!ov(a,b))continue;
+  if(a.p===b.p){add(a.id,`Se solapa con otro tramo (${b.ini}–${b.fin})`);add(b.id,`Se solapa con otro tramo (${a.ini}–${a.fin})`)}
+  else if(a.v&&a.v===b.v){add(a.id,`${nV(a.v)} también asignado a ${nP(b.p)}`);add(b.id,`${nV(b.v)} también asignado a ${nP(a.p)}`)}}
+ for(const t of T){if(!t.u)continue;const sl=(S.sem.disp||[]).filter(s=>s.u===t.u);if(!sl.length)continue;
+  const sd=sl.filter(s=>s.d===t.d);if(!sd.length)add(t.id,`${nU(t.u)} no está disponible ese día`);
+  else if(!sd.some(s=>mm(s.ini)<=mm(t.ini)&&mm(s.fin)>=mm(t.fin)))add(t.id,`Fuera del horario disponible de ${nU(t.u)} (${sd.map(s=>s.ini+'–'+s.fin).join(', ')})`)}
+ return w;
+}
+const cover=s=>tlist().filter(t=>t.u===s.u&&t.d===s.d&&dur(t)&&mm(t.ini)<mm(s.fin)&&mm(s.ini)<mm(t.fin));
+
+/* ---------- pintar ---------- */
+function rSynced(){
+ const el=$('#synced');if(!el)return;
+ el.textContent=S.busy?'Guardando…':S.syncedAt?'Actualizado a las '+pad(S.syncedAt.getHours())+':'+pad(S.syncedAt.getMinutes()):'';
+}
+function render(){
+ $('#wklabel').textContent=weekLabel();$('#jump').value=S.week;
+ const st=$('#stat');st.textContent=S.canEdit?'Puedes editar':'Modo consulta';st.className='stat'+(S.canEdit?'':' warn');
+ document.body.classList.toggle('ro',!S.canEdit);$('#robanner').hidden=S.canEdit;
+ $('#tabs [data-v=ajustes]').hidden=!S.canEdit;if(!S.canEdit&&S.view==='ajustes')S.view='semana';
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===S.view?'page':'false'));
+ ['semana','ubicaciones','resumen','ajustes'].forEach(v=>$('#v-'+v).hidden=v!==S.view);
+ rGrid();rAlerts();rLegend();rNotas();rSlots();rResumen();if(!S.dirty&&S.canEdit)rCfg();rSynced();
+}
+function chip(t,w){
+ const a=A(t.a),c=a?.color||'#cccccc',extra=[nU(t.u),nV(t.v)].filter(Boolean).join(' · ');
+ const tip=[nA(t.a),extra,t.n,...(w||[])].filter(Boolean).join('\n');
+ return `<button class="chip${w?' w':''}" data-t="${esc(t.id)}" style="--c:${esc(c)};--k:${txtColor(c)}" title="${esc(tip)}">${w?'<i class="w" aria-label="Aviso">!</i>':''}<b>${esc(t.ini)}–${esc(t.fin)}</b><span>${esc(nA(t.a))}</span>${extra?`<span>${esc(extra)}</span>`:''}${t.n?`<span style="opacity:.8">${esc(t.n)}</span>`:''}</button>`;
+}
+function rGrid(){
+ const box=$('#gridbox');
+ if(!S.wLoaded){box.innerHTML='<div class="loading">Cargando el cuadrante desde SharePoint…</div>';return}
+ if(S.loadErr){box.innerHTML=`<div class="panel"><b>No se ha podido cargar la semana.</b><br><span class="mute">${esc(S.loadErr)}</span><br><button class="btn" data-retry="1" style="margin-top:10px">Reintentar</button></div>`;return}
+ const ppl=people();
+ if(!ppl.length){box.innerHTML=`<div class="panel">Todavía no hay personal dado de alta.${S.canEdit?' Añádelo en <b>Ajustes</b> o importa una copia.':''}</div>`;return}
+ const W=analyze(),T=tlist(),tk=key(new Date());
+ let h=`<table class="grid"><thead><tr><th class="pn">Persona</th>${DC.map((d,i)=>`<th class="${key(dayDate(i))===tk?'today':''}">${DIAS[i]}<b>${fdate(i)}</b></th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+ for(const p of ppl){
+  const mine=T.filter(t=>t.p===p.id);const tot=mine.filter(counts).reduce((s,t)=>s+dur(t),0);
+  const cont=Number(p.horas)>0?Number(p.horas)*60:null;const diff=cont!=null?tot-cont:null;
+  h+=`<tr><th class="pn">${esc(p.nombre)}${cont!=null?`<small>${esc(p.horas)} h/semana</small>`:''}</th>`;
+  for(let d=0;d<7;d++){const dt=mine.filter(t=>t.d===d);const dm=dt.filter(counts).reduce((s,t)=>s+dur(t),0);
+   h+=`<td><div class="cell">${dt.map(t=>chip(t,W[t.id])).join('')||'<span class="libre">Libre</span>'}${dm?`<span class="dh">${hf(dm)}</span>`:''}${S.canEdit?`<button class="add" data-add="${esc(p.id)}" data-d="${d}" aria-label="Añadir tramo a ${esc(p.nombre)} el ${DIAS[d]}">+</button>`:''}</div></td>`}
+  h+=`<td class="tot">${hf(tot)}${diff!=null?`<small class="${diff===0?'ok':'bad'}">${diff===0?'Cuadra con su jornada':(diff>0?'+':'')+hf(diff)+' sobre su jornada'}</small>`:''}</td></tr>`;
+ }
+ box.innerHTML=h+'</tbody></table>';
+}
+function rAlerts(){
+ const box=$('#alerts');if(!S.wLoaded||S.loadErr){box.innerHTML='';return}
+ const W=analyze(),items=[];
+ for(const t of tlist())if(W[t.id])W[t.id].forEach(m=>items.push(`<li><button data-t="${esc(t.id)}"><b>${esc(nP(t.p))} · ${DIAS[t.d]} ${fdate(t.d)}, ${esc(t.ini)}–${esc(t.fin)}:</b> ${esc(m)}</button></li>`));
+ const unc=(S.sem.disp||[]).filter(s=>!cover(s).length);
+ if(unc.length)items.push(`<li><button data-go="ubicaciones"><b>${unc.length===1?'1 ubicación disponible sin cubrir':unc.length+' ubicaciones disponibles sin cubrir'}:</b> ${esc(unc.slice(0,4).map(s=>nU(s.u)+' ('+DC[s.d]+')').join(', '))}${unc.length>4?'…':''}</button></li>`);
+ box.innerHTML=items.length?`<div class="panel alerts"><h2>${items.length===1?'1 cosa que revisar':items.length+' cosas que revisar'}</h2><ul>${items.join('')}</ul></div>`:'';
+}
+function rLegend(){$('#legend').innerHTML=S.cfg.actividades.map(a=>`<span><i style="--c:${esc(a.color)}"></i>${esc(a.nombre)}</span>`).join('')}
+function rNotas(){const ta=$('#notas');ta.readOnly=!S.canEdit;if(document.activeElement!==ta)ta.value=S.sem.notas||''}
+const opt=(arr,sel,empty)=>(empty!=null?`<option value="">${esc(empty)}</option>`:'')+(arr||[]).map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(x.nombre)}</option>`).join('');
+const daysBoxes=(name,checked)=>DC.map((d,i)=>`<label><input type="checkbox" name="${name}" value="${i}"${checked.includes(i)?' checked':''}>${d}</label>`).join('');
+function rSlots(){
+ const su=$('#s-u'),cur=su.value;su.innerHTML=opt(S.cfg.ubicaciones.filter(u=>u.activa!==false),cur);
+ if(!$('#s-days').children.length)$('#s-days').innerHTML=daysBoxes('sd',[]);
+ const box=$('#slots'),disp=S.sem.disp||[];
+ if(!disp.length){box.innerHTML=`<div class="panel mute">No hay ubicaciones marcadas para esta semana.${S.canEdit?' Añádelas arriba o carga los horarios habituales.':''}</div>`;return}
+ let h='';
+ for(let d=0;d<7;d++){const sl=disp.filter(s=>s.d===d).sort((a,b)=>mm(a.ini)-mm(b.ini));if(!sl.length)continue;
+  h+=`<div class="dayblk"><h3>${DIAS[d]} ${fdate(d)} <span class="mute" style="font-size:14px;font-weight:400">${sl.length} ${sl.length===1?'ubicación':'ubicaciones'}</span></h3>`;
+  for(const s of sl){const cv=cover(s);
+   h+=`<div class="slot"><b>${esc(nU(s.u)||'(ubicación eliminada)')}</b><span>${esc(s.ini)}–${esc(s.fin)}</span><div class="who">${cv.length?cv.map(t=>`<span class="pill">${esc(nP(t.p))} ${esc(t.ini)}–${esc(t.fin)}${t.v?' · '+esc(nV(t.v)):''}</span>`).join(''):'<span class="pill no">Sin cubrir</span>'}</div><div class="act ed-only"><button class="btn" data-assign="${esc(s.id)}">Asignar</button><button class="btn" data-rmslot="${esc(s.id)}" aria-label="Quitar disponibilidad">Quitar</button></div></div>`}
+  h+='</div>'}
+ box.innerHTML=h;
+}
+function rResumen(){
+ const T=tlist(),ppl=people().filter(p=>p.activa!==false||T.some(t=>t.p===p.id));
+ let h=`<div class="scroll"><table class="rtab stack"><thead><tr><th>Persona</th><th>Horas</th><th>Jornada</th><th>Diferencia</th><th>Días con trabajo</th><th>Reparto</th><th></th></tr></thead><tbody>`;
+ for(const p of ppl){const mine=T.filter(t=>t.p===p.id&&counts(t));const tot=mine.reduce((s,t)=>s+dur(t),0);const cont=Number(p.horas)>0?Number(p.horas)*60:null;
+  const byA={};mine.forEach(t=>byA[t.a]=(byA[t.a]||0)+dur(t));
+  const bar=tot?`<div class="stackbar" title="${esc(Object.entries(byA).map(([a,m])=>nA(a)+': '+hf(m)).join(' · '))}">${Object.entries(byA).map(([a,m])=>`<i style="--c:${esc(A(a)?.color||'#ccc')};width:${(m/tot*100).toFixed(1)}%"></i>`).join('')}</div>`:'<span class="mute">—</span>';
+  const diff=cont!=null?tot-cont:null;
+  h+=`<tr><td><b>${esc(p.nombre)}</b></td><td class="n">${hf(tot)}</td><td>${cont!=null?hf(cont):'<span class="mute">Sin indicar</span>'}</td><td class="n ${diff==null?'':diff===0?'ok':'bad'}">${diff==null?'—':(diff>0?'+':'')+hf(diff)}</td><td>${new Set(mine.map(t=>t.d)).size}</td><td>${bar}</td><td><button class="btn" data-wa="${esc(p.id)}">Copiar su horario</button></td></tr>`}
+ $('#rbox').innerHTML=h+'</tbody></table></div><p class="mute" style="font-size:14px">«Copiar su horario» prepara un texto listo para pegar en WhatsApp o en un correo. Las actividades marcadas como «no cuenta horas» (por ejemplo, fiesta o vacaciones) no suman.</p>';
+ const byA={};T.filter(counts).forEach(t=>byA[t.a]=(byA[t.a]||0)+dur(t));const mx=Math.max(1,...Object.values(byA));
+ $('#abox').innerHTML=Object.keys(byA).length?Object.entries(byA).sort((a,b)=>b[1]-a[1]).map(([a,m])=>`<div style="display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 70px;gap:10px;align-items:center;margin:6px 0"><span>${esc(nA(a))}</span><div style="background:var(--line);border-radius:4px;height:14px"><div style="height:100%;border-radius:4px;background:${esc(A(a)?.color||'#ccc')};width:${(m/mx*100).toFixed(1)}%"></div></div><b style="text-align:right">${hf(m)}</b></div>`).join(''):'<span class="mute">Sin tramos esta semana.</span>';
+}
+
+/* ---------- ajustes ---------- */
+const SECS=[
+ {k:'personas',t:'Personal',req:'nombre',hint:'Desmarca «Activa» para quien ya no esté; su historial se conserva. La jornada semanal sirve para comparar horas.',cols:[['nombre','Nombre','text'],['horas','Horas/semana','number'],['activa','Activa','check']],nuevo:()=>({id:sid('p'),nombre:'',horas:'',activa:true})},
+ {k:'actividades',t:'Actividades',req:'nombre',hint:'El horario y la ubicación por defecto se rellenan solos al crear un tramo con esa actividad.',cols:[['nombre','Nombre','text'],['color','Color','color'],['ini','Inicio','time'],['fin','Fin','time'],['u','Ubicación habitual','ubic'],['cuenta','Cuenta horas','check']],nuevo:()=>({id:sid('a'),nombre:'',color:'#cccccc',ini:'',fin:'',u:'',cuenta:true})},
+ {k:'ubicaciones',t:'Ubicaciones',req:'nombre',hint:'Sedes, tienda, mercadillos, ferias, empresas de limpieza… Los horarios de cada semana se marcan en «Ubicaciones y cobertura».',cols:[['nombre','Nombre','text'],['zona','Municipio o detalle','text'],['activa','Activa','check']],nuevo:()=>({id:sid('u'),nombre:'',zona:'',activa:true,habitual:[]})},
+ {k:'vehiculos',t:'Vehículos',req:'nombre',hint:'Si dos personas con horarios que se cruzan llevan el mismo coche, aparece un aviso.',cols:[['nombre','Nombre','text']],nuevo:()=>({id:sid('v'),nombre:''})},
+ {k:'propietarios',t:'Personas que editan',req:'email',hint:'Correos de Microsoft 365 que verán los botones de edición. El resto entra en modo consulta. Ojo: esto solo cambia lo que se ve; el permiso real lo da SharePoint en la lista «HorariosAFEDES». Si la dejas vacía, la app muestra la edición a todo el mundo y SharePoint decide.',cols:[['email','Correo','text'],['nombre','Nombre (opcional)','text']],nuevo:()=>({id:sid('o'),email:'',nombre:''})}
+];
+function rCfg(){
+ const D=S.draft||(S.draft=clone(S.cfg));
+ let h='';
+ for(const s of SECS){D[s.k]=D[s.k]||[];h+=`<div class="panel"><h2>${s.t}</h2><p class="mute" style="margin:0 0 10px;font-size:14px">${s.hint}</p><div class="scroll"><table class="cfgt"><thead><tr>${s.cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>`;
+  D[s.k].forEach((r,i)=>{h+='<tr>'+s.cols.map(([f,l,ty])=>{const id=`c-${s.k}-${i}-${f}`,at=`id="${id}" data-s="${s.k}" data-i="${i}" data-f="${f}" aria-label="${esc(l)}"`;
+   if(ty==='check')return `<td><input type="checkbox" ${at}${r[f]!==false?' checked':''}></td>`;
+   if(ty==='ubic')return `<td><select ${at}>${opt(D.ubicaciones,r[f],'—')}</select></td>`;
+   return `<td><input type="${ty}" ${at}${ty==='time'?' step="300"':''}${ty==='number'?' min="0" step="0.5" style="max-width:110px"':''} value="${esc(r[f]??'')}"></td>`}).join('')+`<td><button class="x" data-rm="${s.k}" data-i="${i}" aria-label="Eliminar">×</button></td></tr>`});
+  h+=`</tbody></table></div><button class="btn" data-addcfg="${s.k}" style="margin-top:8px">+ Añadir</button></div>`}
+ h+=`<div class="panel"><h2>Copias de seguridad</h2><p class="mute" style="margin:0 0 10px;font-size:14px">Descarga todo (ajustes y todas las semanas) en un archivo, o carga un archivo de copia. Cargar una copia sustituye los ajustes y las semanas que contenga; las demás semanas no se tocan.</p><div class="bar" style="margin:0"><button class="btn" id="bkDown">Descargar copia</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Cargar copia<input type="file" id="bkUp" accept=".json,application/json" hidden></label></div></div>`;
+ h+=`<div class="savebar"${S.dirty?'':' hidden'} id="savebar"><span class="mute" style="margin-right:auto;align-self:center">Hay cambios sin guardar</span><button class="btn" id="cfgDiscard">Descartar</button><button class="btn acc" id="cfgSave">Guardar ajustes</button></div>`;
+ $('#cfgbox').innerHTML=h;
+}
+function markDirty(){S.dirty=true;const b=$('#savebar');if(b)b.hidden=false}
+
+/* ---------- diálogos ---------- */
+const ov=$('#ov'),dlg=$('#dlg');let lastFocus=null;
+function openDlg(html){lastFocus=document.activeElement;dlg.innerHTML=html;ov.hidden=false;setTimeout(()=>dlg.querySelector('select,input,button')?.focus(),0)}
+function closeDlg(){ov.hidden=true;dlg.innerHTML='';lastFocus?.focus?.()}
+ov.addEventListener('click',e=>{if(e.target===ov)closeDlg()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeDlg()});
+function ask(title,msg,btns){return new Promise(res=>{openDlg(`<h2 id="dlgt">${esc(title)}</h2><p>${esc(msg)}</p><div class="acts">${btns.map((b,i)=>`<button class="btn ${b.cls||''}" data-ans="${i}">${esc(b.t)}</button>`).join('')}</div>`);dlg.querySelectorAll('[data-ans]').forEach(b=>b.onclick=()=>{closeDlg();res(btns[+b.dataset.ans].v)})})}
+function showText(title,text){openDlg(`<h2 id="dlgt">${esc(title)}</h2><p class="mute">Tu navegador no permite copiar directamente. Selecciona el texto y cópialo.</p><textarea readonly style="min-height:240px">${esc(text)}</textarea><div class="acts"><button class="btn pri" id="okx">Cerrar</button></div>`);$('#okx').onclick=closeDlg}
+async function copy(text,title){try{await navigator.clipboard.writeText(text);toast('Copiado')}catch{showText(title,text)}}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+function viewer(t){
+ const W=analyze()[t.id];
+ openDlg(`<h2 id="dlgt">${esc(nP(t.p))} · ${DIAS[t.d]} ${fdate(t.d)}</h2>${W?`<div class="warnbox">${W.map(esc).join('<br>')}</div>`:''}<p style="font-size:20px;margin:0 0 6px"><b>${esc(t.ini)}–${esc(t.fin)}</b> · ${esc(nA(t.a))}</p>${t.u?`<p style="margin:0">Ubicación: ${esc(nU(t.u))}</p>`:''}${t.v?`<p style="margin:0">Vehículo: ${esc(nV(t.v))}</p>`:''}${t.n?`<p>${esc(t.n)}</p>`:''}<div class="acts"><button class="btn pri" id="okx">Cerrar</button></div>`);$('#okx').onclick=closeDlg;
+}
+function editor(t,preset){
+ if(t&&!S.canEdit)return viewer(t);
+ if(!S.canEdit)return;
+ const isNew=!t;t=t||{id:null,p:preset?.p||people()[0]?.id||'',d:preset?.d??0,ini:preset?.ini||'',fin:preset?.fin||'',a:preset?.a||'',u:preset?.u||'',v:'',n:''};
+ const W=t.id?analyze()[t.id]:null;
+ openDlg(`<h2 id="dlgt">${isNew?'Nuevo tramo':'Editar tramo'}</h2>${W?`<div class="warnbox">${W.map(esc).join('<br>')}</div>`:''}
+ <form class="ed" id="edf">
+  <label class="full">Persona<select id="f-p" required>${opt(people().filter(p=>p.activa!==false||p.id===t.p),t.p)}</select></label>
+  <div class="full"><div style="font-size:14px;color:var(--mute);margin-bottom:4px">${isNew?'Días (puedes marcar varios)':'Día (marca otros para copiar el tramo)'}</div><div class="days">${daysBoxes('fd',[t.d])}</div></div>
+  <label class="full">Actividad<select id="f-a" required>${opt(S.cfg.actividades,t.a,'Elige actividad')}</select></label>
+  <label>Desde<input type="time" id="f-ini" step="300" required value="${esc(t.ini)}"></label>
+  <label>Hasta<input type="time" id="f-fin" step="300" required value="${esc(t.fin)}"></label>
+  <label>Ubicación<select id="f-u">${opt(S.cfg.ubicaciones.filter(u=>u.activa!==false||u.id===t.u),t.u,'Sin ubicación')}</select></label>
+  <label>Vehículo<select id="f-v">${opt(S.cfg.vehiculos,t.v,'Sin vehículo')}</select></label>
+  <label class="full">Nota<input type="text" id="f-n" value="${esc(t.n)}" placeholder="Ej.: recoge a una compañera a las 7:30, traspaso de caja…"></label>
+  <div class="acts full">${isNew?'':'<button type="button" class="btn del" id="f-del">Eliminar</button>'}<button type="button" class="btn" id="f-cancel">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
+ </form>`);
+ let touched=!isNew||!!(t.ini||t.fin);
+ $('#f-ini').oninput=$('#f-fin').oninput=()=>touched=true;
+ $('#f-a').onchange=()=>{const a=A($('#f-a').value);if(!a)return;if(!touched){if(a.ini)$('#f-ini').value=a.ini;if(a.fin)$('#f-fin').value=a.fin}if(a.u&&!$('#f-u').value)$('#f-u').value=a.u};
+ $('#f-cancel').onclick=closeDlg;
+ if(!isNew)$('#f-del').onclick=()=>{closeDlg();apply([{t:'tramo',id:t.id,next:null,prev:strip(t)}],'Tramo eliminado')};
+ $('#edf').onsubmit=e=>{e.preventDefault();
+  const days=[...dlg.querySelectorAll('input[name=fd]:checked')].map(x=>+x.value);
+  if(!days.length){toast('Marca al menos un día');return}
+  const ini=$('#f-ini').value,fin=$('#f-fin').value;if(mm(fin)<=mm(ini)){toast('La hora de fin tiene que ser posterior a la de inicio');return}
+  const base={p:$('#f-p').value,ini,fin,a:$('#f-a').value,u:$('#f-u').value,v:$('#f-v').value,n:$('#f-n').value.trim()};
+  const ch=[];let keep=null;
+  if(!isNew){keep=days.includes(t.d)?t.d:days[0];ch.push({t:'tramo',id:t.id,next:{...base,d:keep},prev:strip(t)})}
+  days.filter(d=>d!==keep).forEach(d=>ch.push({t:'tramo',id:uid(),next:{...base,d},prev:null}));
+  closeDlg();apply(ch,isNew?(ch.length>1?ch.length+' tramos añadidos':'Tramo añadido'):'Tramo guardado');
+ };
+}
+
+/* ---------- acciones de semana ---------- */
+const prevKey=()=>key(addDays(fromKey(S.week),-7));
+async function copyPrevWeek(){
+ let it;try{busy(1);it=await getItem(wTitle(prevKey()))}catch(e){toast(e.message);return}finally{busy(-1)}
+ const src=it?.data?.tramos||[];if(!src.length){toast('La semana anterior no tiene tramos');return}
+ const cur=tlist();let mode='add';
+ if(cur.length){mode=await ask('Esta semana ya tiene tramos',`Hay ${cur.length} tramos en esta semana. ¿Quieres reemplazarlos por los ${src.length} de la semana anterior o añadirlos?`,[{t:'Cancelar',v:null},{t:'Añadir',v:'add'},{t:'Reemplazar',v:'rep',cls:'acc'}]);if(!mode)return}
+ const ops=[];if(mode==='rep')cur.forEach(t=>ops.push({t:'tramo',id:t.id,next:null,prev:strip(t)}));
+ src.forEach(t=>ops.push({t:'tramo',id:uid(),next:strip(t),prev:null}));
+ const pd=it.data;
+ if(!(S.sem.disp||[]).length&&(pd.disp||[]).length)ops.push(fieldOp('disp',pd.disp.map(s=>({...s,id:uid()}))));
+ if(!S.sem.notas&&pd.notas)ops.push(fieldOp('notas',pd.notas));
+ apply(ops,`Copiada la semana anterior (${src.length} tramos)`);
+}
+async function clearWeek(){const cur=tlist();if(!cur.length){toast('La semana ya está vacía');return}
+ const ok=await ask('Vaciar semana',`Se borrarán los ${cur.length} tramos de esta semana. Podrás deshacerlo con «Deshacer».`,[{t:'Cancelar',v:false},{t:'Vaciar',v:true,cls:'acc'}]);if(!ok)return;
+ apply(cur.map(t=>({t:'tramo',id:t.id,next:null,prev:strip(t)})),'Semana vaciada')}
+function waText(pid){
+ const mine=tlist().filter(t=>t.p===pid);const tot=mine.filter(counts).reduce((s,t)=>s+dur(t),0);
+ const L=[`Horario de ${nP(pid)} · semana del ${weekLabel()}`,''];
+ for(let d=0;d<7;d++){const dt=mine.filter(t=>t.d===d);L.push(`${DC[d]} ${fdate(d)}: `+(dt.length?dt.map(t=>`${t.ini}–${t.fin} ${nA(t.a)}${t.u?' ('+nU(t.u)+')':''}${t.v?', '+nV(t.v):''}${t.n?', '+t.n:''}`).join(' · '):'Libre'))}
+ L.push('',`Total: ${hf(tot)}`);if(S.sem.notas)L.push('',S.sem.notas);return L.join('\n')}
+function tableRows(){const rows=[['Persona',...DIAS.map((d,i)=>`${d} ${fdate(i)}`),'Total horas']];
+ for(const p of people()){const mine=tlist().filter(t=>t.p===p.id);rows.push([p.nombre,...[0,1,2,3,4,5,6].map(d=>mine.filter(t=>t.d===d).map(t=>`${t.ini}-${t.fin} ${nA(t.a)}${t.u?' ('+nU(t.u)+')':''}`).join(' / ')),(mine.filter(counts).reduce((s,t)=>s+dur(t),0)/60).toFixed(2).replace('.',',')])}
+ return rows}
+const tsv=()=>tableRows().map(r=>r.map(c=>String(c).replace(/[\t\n]/g,' ')).join('\t')).join('\n');
+const csv=()=>'\ufeff'+tableRows().map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+
+async function backupDown(){
+ try{busy(1);const items=await allItems();const out={app:'horarios-afedes',version:1,exportado:new Date().toISOString(),config:null,semanas:{}};
+  for(const it of items){if(it.title==='config')out.config=it.data;else if(/^semana-\d{4}-\d{2}-\d{2}$/.test(it.title||''))out.semanas[it.title.slice(7)]=it.data}
+  download(`horarios-afedes-copia-${key(new Date())}.json`,JSON.stringify(out,null,1),'application/json');toast('Copia descargada');
+ }catch(e){toast('No se pudo descargar la copia: '+e.message)}finally{busy(-1)}
+}
+async function backupUp(file){
+ let d;try{d=JSON.parse(await file.text())}catch{toast('El archivo no es una copia válida');return}
+ const weeks=Object.keys(d.semanas||{}).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+ if(!d.config&&!weeks.length){toast('El archivo no contiene datos de horarios');return}
+ const ok=await ask('Cargar copia',`Se cargarán ${d.config?'los ajustes y ':''}${weeks.length} semanas${weeks.length?` (de ${weeks[0]} a ${weeks[weeks.length-1]})`:''}. Lo que haya en SharePoint para esas semanas se sustituirá.`,[{t:'Cancelar',v:false},{t:'Cargar',v:true,cls:'acc'}]);if(!ok)return;
+ busy(1);let n=0;
+ try{
+  if(d.config)await mutate('config',x=>{Object.keys(x).forEach(k=>delete x[k]);Object.assign(x,d.config)});
+  for(const k of weeks){const w=d.semanas[k];await mutate(wTitle(k),x=>{Object.keys(x).forEach(k=>delete x[k]);Object.assign(x,{notas:w.notas||'',disp:w.disp||[],tramos:w.tramos||[]})});n++;toast(`Cargando… ${n} de ${weeks.length} semanas`)}
+  toast(`Copia cargada: ${n} semanas`);S.cSig='';S.wSig='';await loadCfg(true);await loadWeek();
+ }catch(e){writeErr(e)}finally{busy(-1);render()}
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t){const t=S.tramos[b.dataset.t];if(t)editor(t)}
+ else if(b.dataset.add)editor(null,{p:b.dataset.add,d:+b.dataset.d});
+ else if(b.dataset.retry)loadWeek();
+ else if(b.dataset.v||b.dataset.go)go(b.dataset.v||b.dataset.go);
+ else if(b.dataset.rmslot){apply([fieldOp('disp',S.sem.disp.filter(x=>x.id!==b.dataset.rmslot))],'Disponibilidad quitada')}
+ else if(b.dataset.assign){const s=S.sem.disp.find(x=>x.id===b.dataset.assign);if(s){const act=S.cfg.actividades.find(a=>a.u===s.u)||S.cfg.actividades.find(a=>/mercad/i.test(a.nombre));editor(null,{d:s.d,ini:s.ini,fin:s.fin,u:s.u,a:act?.id||''})}}
+ else if(b.dataset.wa)copy(waText(b.dataset.wa),'Horario de '+nP(b.dataset.wa));
+ else if(b.dataset.addcfg){S.draft[b.dataset.addcfg].push(SECS.find(s=>s.k===b.dataset.addcfg).nuevo());S.dirty=true;rCfg();const sec=SECS.find(s=>s.k===b.dataset.addcfg);const rows=$('#cfgbox').querySelectorAll(`[data-s="${sec.k}"][data-f="${sec.req}"]`);rows[rows.length-1]?.focus()}
+ else if(b.dataset.rm){S.draft[b.dataset.rm].splice(+b.dataset.i,1);S.dirty=true;rCfg()}
+ else if(b.id==='cfgDiscard'){S.draft=null;S.dirty=false;rCfg();toast('Cambios descartados')}
+ else if(b.id==='cfgSave'){const D=S.draft;for(const s of SECS)D[s.k]=(D[s.k]||[]).filter(r=>String(r[s.req]||'').trim());
+  D.propietarios.forEach(p=>p.email=String(p.email).trim().toLowerCase());
+  const me=S.user.toLowerCase();
+  if(D.propietarios.length&&!D.propietarios.some(p=>p.email===me)){toast('Añade también tu correo a «Personas que editan», o te quedarías sin poder editar');return}
+  const prev=clone(S.cfg);S.dirty=false;S.draft=null;apply([{t:'cfg',next:D,prev}],'Ajustes guardados')}
+ else if(b.id==='bkDown')backupDown();
+});
+$('#cfgbox').addEventListener('input',e=>{const x=e.target;if(!x.dataset.s)return;const r=S.draft[x.dataset.s][+x.dataset.i];r[x.dataset.f]=x.type==='checkbox'?x.checked:x.type==='number'?(x.value===''?'':Number(x.value)):x.value;markDirty()});
+$('#cfgbox').addEventListener('change',e=>{if(e.target.id==='bkUp'&&e.target.files[0]){backupUp(e.target.files[0]);e.target.value=''}});
+$('#prev').onclick=()=>openWeek(prevKey());
+$('#next').onclick=()=>openWeek(key(addDays(fromKey(S.week),7)));
+$('#today').onclick=()=>openWeek(key(monday(new Date())));
+$('#jump').onchange=e=>{if(e.target.value)openWeek(key(monday(fromKey(e.target.value))))};
+$('#newT').onclick=()=>editor(null,{d:0});
+$('#copyPrev').onclick=copyPrevWeek;$('#clearW').onclick=clearWeek;$('#undo').onclick=undo;
+$('#reload').onclick=()=>{loadCfg(true);loadWeek()};
+$('#printW').onclick=()=>{go('semana');setTimeout(()=>print(),50)};
+$('#copyTSV').onclick=()=>copy(tsv(),'Cuadrante para Excel');
+$('#dlCSV').onclick=()=>download(`horarios-${S.week}.csv`,csv(),'text/csv;charset=utf-8');
+$('#notas').addEventListener('change',e=>{const v=e.target.value;if(S.canEdit&&v!==(S.sem.notas||''))apply([fieldOp('notas',v)],'Notas guardadas')});
+$('#slotf').onsubmit=e=>{e.preventDefault();const u=$('#s-u').value,ini=$('#s-ini').value,fin=$('#s-fin').value;const days=[...document.querySelectorAll('input[name=sd]:checked')].map(x=>+x.value);
+ if(!u){toast('Primero da de alta ubicaciones en Ajustes');return}if(!days.length){toast('Marca al menos un día');return}if(mm(fin)<=mm(ini)){toast('La hora de fin tiene que ser posterior');return}
+ apply([fieldOp('disp',[...(S.sem.disp||[]),...days.map(d=>({id:uid(),u,d,ini,fin}))])],days.length>1?'Disponibilidad añadida en '+days.length+' días':'Disponibilidad añadida');
+ document.querySelectorAll('input[name=sd]').forEach(x=>x.checked=false)};
+$('#loadHab').onclick=()=>{const add=[];S.cfg.ubicaciones.filter(u=>u.activa!==false).forEach(u=>(u.habitual||[]).forEach(h=>{if(!(S.sem.disp||[]).some(s=>s.u===u.id&&s.d===h.d&&s.ini===h.ini&&s.fin===h.fin))add.push({id:uid(),u:u.id,d:h.d,ini:h.ini,fin:h.fin})}));
+ if(!add.length){toast('No hay horarios habituales nuevos que cargar');return}apply([fieldOp('disp',[...(S.sem.disp||[]),...add])],add.length+' horarios habituales cargados')};
+$('#copyPrevDisp').onclick=async()=>{let it;try{it=await getItem(wTitle(prevKey()))}catch(e){toast(e.message);return}const pd=it?.data?.disp||[];if(!pd.length){toast('La semana anterior no tiene ubicaciones marcadas');return}
+ apply([fieldOp('disp',[...(S.sem.disp||[]),...pd.map(s=>({...s,id:uid()}))])],'Ubicaciones copiadas de la semana anterior')};
+$('#saveHab').onclick=async()=>{const disp=S.sem.disp||[];if(!disp.length){toast('Esta semana no tiene ubicaciones marcadas');return}
+ const us=[...new Set(disp.map(s=>s.u))];const ok=await ask('Guardar como habitual',`Se guardará el horario de esta semana como habitual para ${us.length} ubicaciones (${us.map(nU).join(', ')}). Sustituye al que tuvieran.`,[{t:'Cancelar',v:false},{t:'Guardar',v:true,cls:'acc'}]);if(!ok)return;
+ const next=clone(S.cfg);next.ubicaciones.forEach(u=>{if(us.includes(u.id))u.habitual=disp.filter(s=>s.u===u.id).map(s=>({d:s.d,ini:s.ini,fin:s.fin}))});apply([{t:'cfg',next,prev:clone(S.cfg)}],'Horarios habituales guardados')};
+
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3200)}
+const VIEWS=['semana','ubicaciones','resumen','ajustes'];
+function go(v){if(!VIEWS.includes(v))v='semana';S.view=v;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render()}
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+function openWeek(k){S.week=k;S.sem={notas:'',disp:[]};S.tramos={};S.wSig='';S.undo=[];$('#undo').disabled=true;loadWeek()}
+
+/* Refresco automático: cada minuto (si la pestaña está visible y no hay nada a medio editar) y al volver a la pestaña. */
+const idle=()=>document.visibilityState==='visible'&&ov.hidden&&!S.busy&&document.activeElement?.id!=='notas';
+setInterval(()=>{if(S.user&&idle()){loadCfg(true);loadWeek(true)}},60000);
+document.addEventListener('visibilitychange',()=>{if(S.user&&idle()){loadCfg(true);loadWeek(true)}});
+
+/* ---------- inicio de sesión ---------- */
+function gateErr(m){if(/AADSTS50011|redirect_uri/i.test(m))m+='\n\nLa dirección de esta página no está autorizada en el registro de la aplicación de Entra ID. Hay que añadir '+location.origin+location.pathname.replace(/index\.html$/,'')+' como URI de redirección (aplicación de página única).';$('#gatewait').hidden=true;$('#signin').hidden=false;const e=$('#gateerr');e.textContent=m;e.hidden=false}
+async function afterLogin(){
+ const acc=msalApp.getActiveAccount();S.user=(acc.username||'').toLowerCase();
+ $('#user').textContent=acc.name?`${acc.name} · ${acc.username}`:acc.username;$('#signout').hidden=false;
+ $('#gatewait').hidden=false;$('#signin').hidden=true;$('#gateerr').hidden=true;
+ try{await loadCfg(false)}catch(e){gateErr('No se ha podido abrir la lista de horarios en SharePoint.\n'+e.message);return}
+ $('#gate').hidden=true;
+ go(VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'semana');
+ loadWeek();
+}
+$('#signin').onclick=async()=>{
+ $('#gateerr').hidden=true;
+ try{const r=await msalApp.loginPopup({scopes:M365.scopes});msalApp.setActiveAccount(r.account);await afterLogin()}
+ catch(e){console.error(e);gateErr('No se pudo iniciar sesión: '+(e?.message||e))}
+};
+$('#signout').onclick=async()=>{try{await msalApp.logoutPopup({account:msalApp.getActiveAccount()})}catch{}location.reload()};
+(()=>{
+ if(window.opener&&window.opener!==window&&/[#&](code|error|state)=/.test(location.hash))return; // es la ventana emergente de inicio de sesión: no hace nada
+ const accs=msalApp.getAllAccounts();
+ if(accs.length){msalApp.setActiveAccount(accs[0]);afterLogin()}
+})();
+}
+</script>
+</body></html>
